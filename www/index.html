@@ -409,7 +409,7 @@ function render(){
   if(opt.tropics){
     circle((90-23.44)/180*Rm,'#c0182a',1.6); circle((90+23.44)/180*Rm,'#c0182a',1.6); circle(Rm/2,'rgba(255,255,255,.75)',1.2);
   }
-  if(opt.paths) for(const p of P) circle((90-p.lat)/180*Rm,p.c+'aa',1.1,[5,4]);
+  if(opt.paths && !H3D) for(const p of P) circle((90-p.lat)/180*Rm,p.c+'aa',1.1,[5,4]);
   if(opt.sky && SKY && !H3D){
     ctx.lineWidth=1.3; ctx.strokeStyle='rgba(255,226,150,.75)'; ctx.fillStyle='#fff6dc';
     for(const [,pl] of SKY.lines){
@@ -718,7 +718,7 @@ import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=10';
 {
 const $=id=>document.getElementById(id), K=window.SKH, fig=$('fig');
 const ORDER=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn'];
-const hv=Object.assign({preset:'chaldean',map:{...PRESETS.chaldean.map},zod:1,lands:false,on:false},K.store.get('heav',{}));
+const hv=Object.assign({preset:'chaldean',map:{...PRESETS.chaldean.map},zod:1,lands:false,on:true},K.store.get('heav',{}));
 const save=()=>K.store.set('heav',hv);
 const mapNow=()=>hv.preset==='custom'?hv.map:PRESETS[hv.preset].map;
 const zodNow=()=>hv.preset==='custom'?hv.zod:PRESETS[hv.preset].zod;
@@ -728,7 +728,7 @@ window.onSkyRender=()=>{ if(!H3.on||!K.P.length) return;
   const n360=x=>((x%360)+360)%360;
   const zod=K.SEGS.map(z=>{const l0=K.eclLon(z.L0), dl=n360(K.eclLon(z.L0+z.w)-l0)||360; return {n:z.n,g:z.g,l0,l1:l0+dl,lm:K.eclLon(z.L0+z.w/2)}});
   const cons=K.opt.sky&&K.SKY?{lines:K.SKY.lines.map(([,pl])=>pl.map(([ra,de])=>K.skyLL(ra,de))),labels:K.SKY.labels.map(([n,ra,de])=>[n,...K.skyLL(ra,de)])}:null;
-  H3.update({P:K.P,zod,mapSrc:K.mapSrc,map:mapNow(),zodDome:zodNow(),labels:K.opt.labels,hands:K.opt.hands,cons}); };
+  H3.update({P:K.P,zod,mapSrc:K.mapSrc,map:mapNow(),zodDome:zodNow(),labels:K.opt.labels,hands:K.opt.hands,paths:K.opt.paths,cons}); };
 function set3d(v){ hv.on=v; window.HV3D=v; save(); fig.classList.toggle('d3',v); $('bHeav').classList.toggle('on',v); H3.show(v); H3.setLands(v&&hv.lands); K.schedule(); }
 $('bHeav').onclick=()=>set3d(!hv.on);
 // settings in the layers sheet
