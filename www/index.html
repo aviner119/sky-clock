@@ -708,6 +708,7 @@ const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capa
 if(NATIVE){ $('gpsNote').textContent='המיקום נלקח מה-GPS בכל פתיחה, אלא אם בחרת עיר או קואורדינטות.';
   if(!store.get('manualLoc',false)) try{ navigator.geolocation.getCurrentPosition(p=>{loc={name:'מיקום GPS',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('loc',loc);schedule()},()=>{},{timeout:15000,maximumAge:600000}); }catch(e){} }
 /* ---------- bridge for the heavens module ---------- */
+$('bHeav').onclick=()=>{$('hvT').textContent='תצוגת הרקיעים לא נטענה';$('hvB').innerHTML='<p>'+esc(window.HV_ERR||'הרכיב של התלת־ממד לא עלה במכשיר הזה.')+'</p>';$('shHeav').classList.add('open')};
 window.SKH={ get P(){return P}, get SEGS(){return SEGS}, eclLon:L=>eclLon(L), dayImg, get night(){return opt.day?night:null}, get nightKey(){return lastNightKey},
   get opt(){return opt}, store, schedule, step(ms){stopFling();live=false;selEv=null;T=new Date(+T+ms);schedule()} };
 /* ---------- start ---------- */
@@ -717,7 +718,7 @@ new ResizeObserver(()=>resize()).observe($('fig'));
 }
 </script>
 <script type="module">
-import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js';
+import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=2';
 {
 const $=id=>document.getElementById(id), K=window.SKH, fig=$('fig');
 const ORDER=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn'];
@@ -725,7 +726,7 @@ const hv=Object.assign({preset:'chaldean',map:{...PRESETS.chaldean.map},zod:1,la
 const save=()=>K.store.set('heav',hv);
 const mapNow=()=>hv.preset==='custom'?hv.map:PRESETS[hv.preset].map;
 const zodNow=()=>hv.preset==='custom'?hv.zod:PRESETS[hv.preset].zod;
-const H3=createHeavens(fig,u=>info(u));
+let H3; try{ H3=createHeavens(fig,u=>info(u)); }catch(err){ window.HV_ERR='שגיאה: '+(err&&err.message||err); throw err; }
 const EPS=23.44*Math.PI/180;
 window.onSkyRender=()=>{ if(!H3.on||!K.P.length) return;
   const zod=K.SEGS.map(z=>{const L=z.L0+z.w/2, lat=Math.asin(Math.sin(EPS)*Math.sin(L*Math.PI/180))*180/Math.PI; return {n:z.n,lat,lon:K.eclLon(L)}});
