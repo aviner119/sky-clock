@@ -219,7 +219,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
   <p class="note" id="zsysNote" style="margin-top:-6px"></p>
   <label><input type="checkbox" data-k="asp">זוויות בין הכוכבים (קווים על השעון)</label>
   <label><input type="checkbox" data-k="sky" checked>הרקיע — קבוצות המזלות</label>
-  <label><input type="checkbox" data-k="tropics" checked>קו המשווה וחוגי הסרטן והגדי</label>
+  <label><input type="checkbox" data-k="tropics">קו המשווה וחוגי הסרטן והגדי</label>
   <label><input type="checkbox" data-k="grid">רשת קווי אורך ורוחב</label>
   <label><input type="checkbox" data-k="labels" checked>שמות הכוכבים על המפה</label>
   <label><input type="checkbox" data-k="me" checked>הנקודה שלי</label>
@@ -262,7 +262,7 @@ const store = { get(k,d){try{const v=localStorage.getItem('sk_'+k);return v?JSON
 
 let T = new Date(), live = true, unit = store.get('unit','h'), playing = false;
 let loc = store.get('loc',{name:'איתמר',lat:32.17,lon:35.31});
-const opt = Object.assign({hands:true,sky:true,asp:false,day:true,paths:true,tropics:true,grid:false,labels:true,me:true}, store.get('opt',{}));
+const opt = Object.assign({hands:true,sky:true,asp:false,day:true,paths:false,tropics:false,grid:false,labels:true,me:true}, store.get('opt',{}));
 
 /* ---------- astronomy ---------- */
 let CUR=null, SKY=null, zsys=store.get('zsys','iau'), IAU=null, IAUyr=null, SEGS=[];
@@ -414,7 +414,7 @@ function render(){
     circle((90-23.44)/180*Rm,'#c0182a',1.6); circle((90+23.44)/180*Rm,'#c0182a',1.6); circle(Rm/2,'rgba(255,255,255,.75)',1.2);
   }
   if(opt.paths) for(const p of P) circle((90-p.lat)/180*Rm,p.c+'aa',1.1,[5,4]);
-  if(opt.sky && SKY){
+  if(opt.sky && SKY && !H3D){
     ctx.lineWidth=1.3; ctx.strokeStyle='rgba(255,226,150,.75)'; ctx.fillStyle='#fff6dc';
     for(const [,pl] of SKY.lines){
       const pts=pl.map(([ra,de])=>{const [la,lo]=skyLL(ra,de);return xy(la,lo)});
@@ -709,7 +709,7 @@ if(NATIVE){ $('gpsNote').textContent='המיקום נלקח מה-GPS בכל פת
   if(!store.get('manualLoc',false)) try{ navigator.geolocation.getCurrentPosition(p=>{loc={name:'מיקום GPS',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('loc',loc);schedule()},()=>{},{timeout:15000,maximumAge:600000}); }catch(e){} }
 /* ---------- bridge for the heavens module ---------- */
 $('bHeav').onclick=()=>{$('hvT').textContent='תצוגת הרקיעים לא נטענה';$('hvB').innerHTML='<p>'+esc(window.HV_ERR||'הרכיב של התלת־ממד לא עלה במכשיר הזה.')+'</p>';$('shHeav').classList.add('open')};
-window.SKH={ get P(){return P}, get mapSrc(){return {cv,x:(cx-Rm)*dpr,y:(cx-Rm)*dpr,w:2*Rm*dpr}}, ringXY:(lon,r)=>ringXY(lon,r), get SEGS(){return SEGS}, eclLon:L=>eclLon(L), dayImg, get night(){return opt.day?night:null}, get nightKey(){return lastNightKey},
+window.SKH={ get P(){return P}, get SKY(){return SKY}, skyLL:(ra,de)=>skyLL(ra,de), get mapSrc(){return {cv,x:(cx-Rm)*dpr,y:(cx-Rm)*dpr,w:2*Rm*dpr}}, ringXY:(lon,r)=>ringXY(lon,r), get SEGS(){return SEGS}, eclLon:L=>eclLon(L), dayImg, get night(){return opt.day?night:null}, get nightKey(){return lastNightKey},
   get opt(){return opt}, store, schedule, step(ms){stopFling();live=false;selEv=null;T=new Date(+T+ms);schedule()} };
 /* ---------- start ---------- */
 const done=()=>{ if(++n===3){ $('loading').remove(); resize(); } };
@@ -718,7 +718,7 @@ new ResizeObserver(()=>resize()).observe($('fig'));
 }
 </script>
 <script type="module">
-import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=3';
+import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=4';
 {
 const $=id=>document.getElementById(id), K=window.SKH, fig=$('fig');
 const ORDER=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn'];
@@ -731,7 +731,8 @@ const EPS=23.44*Math.PI/180;
 window.onSkyRender=()=>{ if(!H3.on||!K.P.length) return;
   const n360=x=>((x%360)+360)%360;
   const zod=K.SEGS.map(z=>{const l0=K.eclLon(z.L0), dl=n360(K.eclLon(z.L0+z.w)-l0)||360; return {n:z.n,g:z.g,l0,l1:l0+dl,lm:K.eclLon(z.L0+z.w/2)}});
-  H3.update({P:K.P,zod,mapSrc:K.mapSrc,map:mapNow(),zodDome:zodNow(),labels:K.opt.labels,hands:K.opt.hands}); };
+  const cons=K.opt.sky&&K.SKY?{lines:K.SKY.lines.map(([,pl])=>pl.map(([ra,de])=>K.skyLL(ra,de))),labels:K.SKY.labels.map(([n,ra,de])=>[n,...K.skyLL(ra,de)])}:null;
+  H3.update({P:K.P,zod,mapSrc:K.mapSrc,map:mapNow(),zodDome:zodNow(),labels:K.opt.labels,hands:K.opt.hands,cons}); };
 function set3d(v){ hv.on=v; window.HV3D=v; save(); fig.classList.toggle('d3',v); $('bHeav').classList.toggle('on',v); H3.show(v); H3.setLands(v&&hv.lands); $('h3Land').classList.toggle('on',hv.lands); K.schedule(); }
 $('bHeav').onclick=()=>set3d(!hv.on);
 for(const b of document.querySelectorAll('.h3bar [data-s]')) b.onclick=()=>K.step(+b.dataset.s);

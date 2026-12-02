@@ -33,8 +33,8 @@ export function createHeavens(host, onPick) {
   const ren = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true});
   ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .1, 400);
-  cam.position.set(0, 14, 27);
-  const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.target.set(0, 4, 0); ctl.minDistance = 6; ctl.maxDistance = 80; ctl.enablePan = false;
+  cam.position.set(0, 34, .01); // default: looking down, like the clock
+  const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.target.set(0, 0, 0); ctl.minDistance = 6; ctl.maxDistance = 80; ctl.enablePan = false;
   scene.add(new THREE.AmbientLight(0xb8c4dc, 1.1));
   const sunLight = new THREE.PointLight(0xfff0d0, 90, 0, 1.6); scene.add(sunLight);
 
@@ -80,6 +80,24 @@ export function createHeavens(host, onPick) {
 
   const bodies = {}, zod = new THREE.Group(); sky.add(zod); let zl = [];
   const hands = new THREE.Group(), zSlices = new THREE.Group(); sky.add(hands, zSlices);
+  // zodiac constellations (stars + lines) on the first heaven, Vilon
+  const starTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#fff6dc'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const consLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color: 0xffe296, transparent: true, opacity: .7}));
+  const consStars = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({map: starTex, size: .45, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+  const consLab = new THREE.Group(); sky.add(consLines, consStars, consLab); let cl = [];
+  const CONS_DOME = 0;
+  function drawCons(C) {
+    const vis = !!C; consLines.visible = consStars.visible = consLab.visible = vis; if (!vis) return;
+    const seg = [], st = [];
+    for (const pl of C.lines) for (let i = 0; i < pl.length; i++) { const [la, lo] = pl[i]; st.push(...onDome(CONS_DOME, la, lo, .02).toArray());
+      if (i) { const [la0, lo0] = pl[i - 1]; let dl = lo - lo0; if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
+        let prev = onDome(CONS_DOME, la0, lo0, .02); for (let k = 1; k <= 8; k++) { const t = k / 8, p = onDome(CONS_DOME, la0 + (la - la0) * t, lo0 + dl * t, .02); seg.push(...prev.toArray(), ...p.toArray()); prev = p; } } }
+    consLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); consStars.geometry.setAttribute('position', new THREE.Float32BufferAttribute(st, 3));
+    consLines.geometry.computeBoundingSphere(); consStars.geometry.computeBoundingSphere();
+    if (cl.length !== C.labels.length) { consLab.clear(); cl = C.labels.map(([n]) => { const l = label(n, .55, '#ffd98a'); consLab.add(l); return l; }); }
+    C.labels.forEach(([n, la, lo], j) => cl[j].position.copy(onDome(CONS_DOME, la - 6, lo, .25)));
+  }
   // flat zodiac ring around the ice wall — top view looks like the clock
   const RI = R * 1.03, RO = R * 1.24, ringCv = document.createElement('canvas'); ringCv.width = ringCv.height = 1024;
   const ringTex = new THREE.CanvasTexture(ringCv); ringTex.colorSpace = THREE.SRGBColorSpace; ringTex.anisotropy = 8;
@@ -108,7 +126,7 @@ export function createHeavens(host, onPick) {
   const api = {
     get on() { return on; },
     show(v) { on = v; cv.style.display = v ? 'block' : 'none'; if (v) { size(); ren.setAnimationLoop(() => { ctl.update(); ren.render(scene, cam); }); } else ren.setAnimationLoop(null); },
-    setLands(v) { lands.visible = v; ctl.target.set(0, v ? -6 : 4, 0); if (v && cam.position.length() < 34) cam.position.multiplyScalar(1.35); },
+    setLands(v) { lands.visible = v; ctl.target.set(0, v ? -6 : 0, 0); if (v && cam.position.length() < 34) cam.position.multiplyScalar(1.35); },
     top() { cam.position.set(0, 34, .01); ctl.target.set(0, 0, 0); },
     highlight(k) { domes.forEach((d, j) => d.m.material.uniforms.hi.value = j === k ? 1 : 0); },
     // st = {P:[{id,he,c,lat,lon}], zod:[{n,lat,lon}], dayImg, night (canvas|null), nightKey, map:{id:dome}, zodDome, labels}
@@ -134,7 +152,7 @@ export function createHeavens(host, onPick) {
         hands.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, w, 6), new THREE.MeshBasicMaterial({color: p.c, transparent: true, opacity: .9})));
         if (!hubs.has(k)) { hubs.add(k); const hb = new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 12), new THREE.MeshBasicMaterial({color: 0xe8e2c8})); hb.position.set(0, H(k), 0); hands.add(hb); } }
       // zodiac: flat ring around the earth (like the clock face) + 12 slices on the chosen heaven
-      drawRing(st.zod);
+      drawRing(st.zod); drawCons(st.cons);
       zSlices.clear();
       if (st.zodDome >= 0) for (const z of st.zod) { const pts = []; for (let i = 0; i <= 30; i++) pts.push(onDome(st.zodDome, 90 - i / 30 * 179, z.l0));
         zSlices.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xd8c58f, transparent: true, opacity: .45}))); }
