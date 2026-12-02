@@ -120,9 +120,10 @@ table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 .st td.n{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
 .hot{color:var(--gold);font-weight:500}
 /* ספר ויקרא — תלת־ממד */
-.fig.d3{aspect-ratio:4/5;background:radial-gradient(120% 80% at 50% 35%,#0d1a33 0%,#060b17 55%,#000 100%)}
+.fig.d3{touch-action:pan-y}
+.fig canvas.h3{pointer-events:none}
+.h3hit{position:absolute;border-radius:50%;touch-action:none;z-index:1}
 .fig.d3 #cv{display:none}
-.fig canvas.h3{touch-action:none}
 .hsel{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin:6px 0 12px;font-size:14px}
 .hsel select{font:15px Rubik,sans-serif;padding:8px;border-radius:9px;border:1px solid var(--line);background:#0a0c10;color:var(--ink);min-height:40px}
 .hq{margin:8px 0;padding-inline-start:10px;border-inline-start:2px solid var(--gold);font-size:16px}
@@ -365,7 +366,7 @@ function render(){
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); const H3D=!!window.HV3D; if(H3D) ctx.setTransform(dpr,0,0,dpr,0,0); else ctx.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
 
   // zodiac ring — turns with the firmament
-  SEGS=buildSegs(T); if(!H3D){
+  SEGS=buildSegs(T); {
   SEGS.forEach((z,i)=>{
     const l0=eclLon(z.L0), dl=norm360(eclLon(z.L0+z.w)-l0)||360, f0=Math.PI/2-l0*D2R;
     ctx.beginPath(); ctx.moveTo(cx,cx); ctx.arc(cx,cx,Ro,f0,f0-dl*D2R,true); ctx.closePath();
@@ -425,7 +426,7 @@ function render(){
   const rim=ctx.createRadialGradient(cx,cx,Rm*.93,cx,cx,Rm*1.01); rim.addColorStop(0,'rgba(255,255,255,0)'); rim.addColorStop(1,'rgba(235,242,255,.35)');
   ctx.beginPath(); ctx.arc(cx,cx,Rm,0,7); ctx.fillStyle=rim; ctx.fill();
 
-  if(!H3D){ // aspect chords
+  { // aspect chords
   if(opt.asp) for(const s of ASP){
     const [x1,y1]=ringXY(s.p.lon,Ri-2), [x2,y2]=ringXY(s.q.lon,Ri-2);
     ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.strokeStyle=s.a.c; ctx.globalAlpha=Math.max(.35,1-s.orb/s.a.o*.7); ctx.lineWidth=2; ctx.stroke(); ctx.globalAlpha=1;
@@ -704,7 +705,7 @@ if(NATIVE){ $('gpsNote').textContent='המיקום נלקח מה-GPS בכל פת
   if(!store.get('manualLoc',false)) try{ navigator.geolocation.getCurrentPosition(p=>{loc={name:'מיקום GPS',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('loc',loc);schedule()},()=>{},{timeout:15000,maximumAge:600000}); }catch(e){} }
 /* ---------- bridge for the heavens module ---------- */
 $('bHeav').onclick=()=>{$('hvT').textContent='תצוגת הרקיעים לא נטענה';$('hvB').innerHTML='<p>'+esc(window.HV_ERR||'הרכיב של התלת־ממד לא עלה במכשיר הזה.')+'</p>';$('shHeav').classList.add('open')};
-window.SKH={ get P(){return P}, get SKY(){return SKY}, skyLL:(ra,de)=>skyLL(ra,de), get mapSrc(){return {cv,x:(cx-Rm)*dpr,y:(cx-Rm)*dpr,w:2*Rm*dpr}}, ringXY:(lon,r)=>ringXY(lon,r), get SEGS(){return SEGS}, eclLon:L=>eclLon(L), dayImg, get night(){return opt.day?night:null}, get nightKey(){return lastNightKey},
+window.SKH={ get P(){return P}, get SKY(){return SKY}, skyLL:(ra,de)=>skyLL(ra,de), get mapSrc(){return {cv,k:(S/2)/Rm,ro:Ro/(S/2)}}, ringXY:(lon,r)=>ringXY(lon,r), get SEGS(){return SEGS}, eclLon:L=>eclLon(L), dayImg, get night(){return opt.day?night:null}, get nightKey(){return lastNightKey},
   get opt(){return opt}, store, schedule, step(ms){stopFling();live=false;selEv=null;T=new Date(+T+ms);schedule()} };
 /* ---------- start ---------- */
 const done=()=>{ if(++n===3){ $('loading').remove(); resize(); } };
@@ -713,7 +714,7 @@ new ResizeObserver(()=>resize()).observe($('fig'));
 }
 </script>
 <script type="module">
-import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=5';
+import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=10';
 {
 const $=id=>document.getElementById(id), K=window.SKH, fig=$('fig');
 const ORDER=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn'];

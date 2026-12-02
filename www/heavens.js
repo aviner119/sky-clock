@@ -32,17 +32,21 @@ export function createHeavens(host, onPick) {
   const cv = document.createElement('canvas'); cv.className = 'h3'; host.appendChild(cv);
   const ren = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true});
   ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .1, 400);
-  cam.position.set(0, 34, .01); // default: looking down, like the clock
-  const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.target.set(0, 0, 0); ctl.minDistance = 6; ctl.maxDistance = 80; ctl.enablePan = false;
+  // orthographic camera from straight above = exactly the flat clock; tilting reveals the heavens
+  let half = 12.5;
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-half, half, half, -half, -200, 400);
+  const TOP = () => { cam.position.set(0, 60, .001); cam.zoom = 1; cam.updateProjectionMatrix(); ctl.target.set(0, 0, 0); };
+  // touch area = the clock circle only; the corners stay free for scrolling the page
+  const hit = document.createElement('div'); hit.className = 'h3hit'; host.appendChild(hit);
+  const ctl = new OrbitControls(cam, hit); ctl.enableDamping = true; ctl.enablePan = false; ctl.minZoom = .4; ctl.maxZoom = 6; ctl.maxPolarAngle = 82 * Math.PI / 180; TOP();
   scene.add(new THREE.AmbientLight(0xb8c4dc, 1.1));
   const sunLight = new THREE.PointLight(0xfff0d0, 90, 0, 1.6); scene.add(sunLight);
 
-  // the map (Tevel) — texture is painted from the 2D app's day map + night shade
-  const mapCv = document.createElement('canvas'); mapCv.width = mapCv.height = 1024;
+  // the floor IS the flat clock: the 2D app's own canvas (map, ring, hands, planets) drawn unchanged
+  const mapCv = document.createElement('canvas'); mapCv.width = mapCv.height = 1400;
   const mapTex = new THREE.CanvasTexture(mapCv); mapTex.colorSpace = THREE.SRGBColorSpace; mapTex.anisotropy = 8;
-  const disk = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshStandardMaterial({map: mapTex, roughness: .9}));
-  disk.rotation.x = -Math.PI / 2; scene.add(disk);
+  const disk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({map: mapTex, transparent: true, toneMapped: false}));
+  disk.rotation.x = -Math.PI / 2; disk.renderOrder = 1; scene.add(disk);
   // ice wall + icicles
   const ic = document.createElement('canvas'); ic.width = 1024; ic.height = 128; { const g = ic.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
     gr.addColorStop(0, '#f4fbff'); gr.addColorStop(.5, '#bfe3f5'); gr.addColorStop(1, '#6fa9cc'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 128);
@@ -72,9 +76,9 @@ export function createHeavens(host, onPick) {
   // seven domes, nested like onion skins
   const sky = new THREE.Group(); scene.add(sky);
   const vs = 'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}';
-  const fs = 'uniform vec3 col;uniform float hi;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.4);gl_FragColor=vec4(mix(col,vec3(1.),f*.6),.012+f*(.3+hi*.55)+hi*.07);}';
+  const fs = 'uniform vec3 col;uniform float hi;uniform float fade;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.4);gl_FragColor=vec4(mix(col,vec3(1.),f*.6),(.012+f*(.3+hi*.55)+hi*.07)*fade);}';
   const domes = DOMES.map((D, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.ShaderMaterial({vertexShader: vs, fragmentShader: fs, uniforms: {col: {value: new THREE.Color().setHSL(.6 - k * .012, .7, .7)}, hi: {value: 0}}, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
+      new THREE.ShaderMaterial({vertexShader: vs, fragmentShader: fs, uniforms: {col: {value: new THREE.Color().setHSL(.6 - k * .012, .7, .7)}, hi: {value: 0}, fade: {value: 1}}, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
     m.scale.set(Rb(k), H(k), Rb(k)); m.renderOrder = 2 + k; sky.add(m);
     const l = label(D.n, 1.1, '#dbeaff', ''); l.position.set(0, H(k) + .55, 0); l.userData.dome = k; sky.add(l); return {m, l}; });
 
@@ -83,8 +87,8 @@ export function createHeavens(host, onPick) {
   // zodiac constellations (stars + lines) on the first heaven, Vilon
   const starTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#fff6dc'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const consLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color: 0xffe296, transparent: true, opacity: .7}));
-  const consStars = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({map: starTex, size: .45, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+  const consLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color: 0xffe9a8, transparent: true, opacity: 1}));
+  const consStars = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({map: starTex, size: 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
   const consLab = new THREE.Group(); sky.add(consLines, consStars, consLab); let cl = [];
   const CONS_DOME = 0;
   function drawCons(C) {
@@ -102,7 +106,7 @@ export function createHeavens(host, onPick) {
   const RI = R * 1.03, RO = R * 1.24, ringCv = document.createElement('canvas'); ringCv.width = ringCv.height = 1024;
   const ringTex = new THREE.CanvasTexture(ringCv); ringTex.colorSpace = THREE.SRGBColorSpace; ringTex.anisotropy = 8;
   const ring = new THREE.Mesh(new THREE.RingGeometry(RI, RO, 180, 1), new THREE.MeshBasicMaterial({map: ringTex, transparent: true, side: THREE.DoubleSide}));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = -.02; scene.add(ring);
+  ring.visible = false;
   { const uv = ring.geometry.attributes.uv, pos = ring.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + pos.getX(i) / (2 * RO), .5 + pos.getY(i) / (2 * RO)); }
   function drawRing(Z) { const g = ringCv.getContext('2d'), c = 512, k = 512 / RO, ri = RI * k, ro = RO * k; g.clearRect(0, 0, 1024, 1024);
     const ang = lon => Math.PI / 2 - lon * D2R; // same orientation as the map (texture y is flipped by the plane rotation)
@@ -125,15 +129,20 @@ export function createHeavens(host, onPick) {
   let on = false, mapKey = '', last = null;
   const api = {
     get on() { return on; },
-    show(v) { on = v; cv.style.display = v ? 'block' : 'none'; if (v) { size(); ren.setAnimationLoop(() => { ctl.update(); ren.render(scene, cam); }); } else ren.setAnimationLoop(null); },
-    setLands(v) { if (lands.visible === v) return; lands.visible = v; if (v) { cam.position.set(0, 6, 40); ctl.target.set(0, -6, 0); } else { cam.position.set(0, 34, .01); ctl.target.set(0, 0, 0); } },
+    show(v) { on = v; cv.style.display = hit.style.display = v ? 'block' : 'none';
+      if (v) { if (!lands.visible) TOP(); size(); const t0 = performance.now();
+        ren.setAnimationLoop(now => { ctl.update(); const g = Math.min(1, (now - t0) / 900); sky.scale.y = Math.max(.001, 1 - (1 - g) ** 3); fade(); ren.render(scene, cam); }); }
+      else ren.setAnimationLoop(null); },
+    top: TOP,
+    setLands(v) { if (lands.visible === v) return; lands.visible = v; if (v) { cam.position.set(0, 6, 40); cam.zoom = .5; cam.updateProjectionMatrix(); ctl.target.set(0, -6, 0); } else TOP(); },
     top() { cam.position.set(0, 34, .01); ctl.target.set(0, 0, 0); },
     highlight(k) { domes.forEach((d, j) => d.m.material.uniforms.hi.value = j === k ? 1 : 0); },
     // st = {P:[{id,he,c,lat,lon}], zod:[{n,lat,lon}], dayImg, night (canvas|null), nightKey, map:{id:dome}, zodDome, labels}
     update(st) {
       last = st;
-      { const g = mapCv.getContext('2d'), m = st.mapSrc; g.clearRect(0, 0, 1024, 1024);
-        g.save(); g.beginPath(); g.arc(512, 512, 512, 0, 7); g.clip(); g.drawImage(m.cv, m.x, m.y, m.w, m.w, 0, 0, 1024, 1024); g.restore(); mapTex.needsUpdate = true; }
+      { const g = mapCv.getContext('2d'), m = st.mapSrc, W = mapCv.width; g.clearRect(0, 0, W, W);
+        g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2 * m.ro, 0, 7); g.clip(); g.drawImage(m.cv, 0, 0, m.cv.width, m.cv.height, 0, 0, W, W); g.restore(); mapTex.needsUpdate = true;
+        const h = R * m.k; if (Math.abs(h - half) > 1e-3) { half = h; size(); } disk.scale.set(half, half, 1); }
       const used = {};
       for (const p of st.P) {
         let b = bodies[p.id];
@@ -152,7 +161,7 @@ export function createHeavens(host, onPick) {
         hands.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, w, 6), new THREE.MeshBasicMaterial({color: p.c, transparent: true, opacity: .9})));
         if (!hubs.has(k)) { hubs.add(k); const hb = new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 12), new THREE.MeshBasicMaterial({color: 0xe8e2c8})); hb.position.set(0, H(k), 0); hands.add(hb); } }
       // zodiac: flat ring around the earth (like the clock face) + 12 slices on the chosen heaven
-      drawRing(st.zod); drawCons(st.cons);
+      drawCons(st.cons);
       zSlices.clear();
       if (st.zodDome >= 0) for (const z of st.zod) { const pts = []; for (let i = 0; i <= 30; i++) pts.push(onDome(st.zodDome, 90 - i / 30 * 179, z.l0));
         zSlices.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xd8c58f, transparent: true, opacity: .45}))); }
@@ -164,14 +173,22 @@ export function createHeavens(host, onPick) {
 
   // tap a label → info
   const ray = new THREE.Raycaster(), pt = new THREE.Vector2(); let down = null;
-  cv.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
-  cv.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  hit.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  hit.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = cv.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(pt, cam);
     const objs = []; sky.traverse(o => o.isSprite && (o.userData.dome !== undefined || o.userData.planet) && objs.push(o)); if (lands.visible) lands.children.forEach(o => o.isSprite && objs.push(o));
     const h = ray.intersectObjects(objs)[0]; if (!h) return; const u = h.object.userData;
     if (u.planet) onPick({dome: last ? (last.map[u.planet] ?? 1) : 1}); else onPick(u); });
 
-  function size() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  function size() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); const a = w / h;
+    cam.left = -half * a; cam.right = half * a; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
+    const d = Math.min(w, h) * (last ? last.mapSrc.ro : .99); Object.assign(hit.style, {width: d + 'px', height: d + 'px', left: (w - d) / 2 + 'px', top: (h - d) / 2 + 'px'}); }
+  // things that only make sense in 3D fade in as you tilt away from the top view, so from above it is exactly the clock
+  const fadeMats = () => { const out = []; for (const o of [...domes.map(d => d.l), ...Object.values(bodies), hands, zSlices, zod]) o.traverse(x => x.material && out.push(x.material)); return out; };
+  function fade() { const pa = ctl.getPolarAngle() * 180 / Math.PI, f = Math.min(1, Math.max(0, (pa - 6) / 18));
+    for (const m of fadeMats()) { if (m.userData.o === undefined) m.userData.o = m.opacity; m.transparent = true; m.depthWrite = false; m.opacity = m.userData.o * f; m.visible = f > .01; }
+    domes.forEach(d => d.m.material.uniforms.fade.value = .1 + .9 * f);
+    if (!lands.visible) { const ty = 6 * f, dy = ty - ctl.target.y; ctl.target.y = ty; cam.position.y += dy; } }
   new ResizeObserver(() => on && size()).observe(host);
   api.show(false);
   return api;
