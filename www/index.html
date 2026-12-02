@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>שעון השמיים</title>
+<style>
+@font-face{font-family:Rubik;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/rubik-hebrew-400-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/rubik-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Rubik;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/rubik-hebrew-500-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/rubik-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Rubik;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/rubik-hebrew-700-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/rubik-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+<style>
+/* VOICE: שקט, לילי, מדויק — מכשיר תצפית
+   IDEA: אסטרולב / שעון כוכבים עתיק עם 7 מחוגים
+   PICTURE: המפה העגולה עם טבעת המזלות סביבה
+   COLOUR and TYPE: שחור לילה, זהב לשמש, צבע לכל כוכב; Rubik
+   LAYOUT: פאנל ירח למעלה, סרגל כלים, השעון, בקרת זמן בתחתית */
+:root{color-scheme:dark;--bg:#000;--ink:#eef1f6;--mut:#8c93a3;--line:#262a33;--card:#0d0f14;--gold:#ffcc33}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.app{max-width:min(620px,calc(100dvh - 250px));margin:0 auto;padding:4px 0 0}
+.top{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:4px 0 10px;border-bottom:1px solid var(--line)}
+.sub{font-size:14px;font-weight:500;color:var(--mut);margin:12px 0 0}
+#zReset{position:absolute;top:8px;inset-inline-start:8px;z-index:2;padding:8px 12px;border-radius:18px;background:#000c;border:1px solid var(--line);font-size:13px;min-height:36px}
+#zReset[hidden]{display:none}
+.moonbox{text-align:center}
+#moon{width:110px;height:110px;display:block;margin:0 auto}
+.moonbox b{display:block;font-size:20px;font-weight:500;margin-top:2px}
+.moonbox small{color:var(--mut);font-size:12px}
+table.pl{width:100%;border-collapse:collapse;font-size:13px}
+.pl td{padding:3px 4px;border-bottom:1px solid #15181f;white-space:nowrap}
+.pl td.g{font-size:16px;width:22px;text-align:center}
+.pl td.n{font-weight:500}
+.pl td.s{color:#cfd5e2}
+.pl td.d{color:var(--mut);direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.pl .rx{color:#ff8b7b;font-size:11px;margin-inline-start:3px}
+.tools{display:flex;justify-content:space-around;padding:2px 2px 6px}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:42px;min-height:46px;padding:3px 2px;border-radius:10px;color:#b9c0cf;font-size:10.5px}
+.tools button svg{width:22px;height:22px}
+.tools button.on{color:var(--gold)}
+.fig{position:relative;width:100%;aspect-ratio:1/1;touch-action:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.asp{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;justify-content:center}
+.asp span{font-size:12.5px;padding:4px 9px;border-radius:20px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.asp em{font-style:normal;color:var(--mut)}
+.bar{padding:6px 10px calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:620px;margin:0 auto}
+.row{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:6px}
+.big{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#d9dee8}
+.big svg{width:42px;height:42px}
+.big.on{color:var(--gold)}
+.when{position:relative;text-align:center;line-height:1.1}
+.when .tm{font-size:34px;font-weight:500;font-variant-numeric:tabular-nums;direction:ltr}
+.when .dt{font-size:19px;direction:ltr;font-variant-numeric:tabular-nums}
+.when .hd{font-size:12.5px;color:var(--mut)}
+.when input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#46d97a;margin-inline-end:5px;vertical-align:middle}
+.jog{display:flex;align-items:center;gap:6px;margin-top:8px;direction:ltr}
+.jog button.st{min-width:40px;height:40px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:16px}
+.strip{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);touch-action:none;cursor:ew-resize;
+ background:repeating-linear-gradient(90deg,#2b3040 0 1px,transparent 1px 10px) var(--card);background-position-x:var(--off,0px);display:grid;place-items:center;color:var(--mut);font-size:12px;user-select:none}
+.units{display:flex;gap:4px;justify-content:center;margin-top:6px}
+.units button{padding:5px 11px;border-radius:16px;font-size:12.5px;color:var(--mut);border:1px solid var(--line);min-height:32px}
+.units button.on{color:#000;background:var(--gold);border-color:var(--gold)}
+.sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.sheet .box{background:#101319;border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:620px;max-height:82vh;overflow:auto;padding:16px 16px 28px}
+.sheet h2{margin:0 0 10px;font-size:19px;font-weight:500;display:flex;justify-content:space-between;align-items:center}
+.sheet h2 button{font-size:24px;width:44px;height:44px}
+.vis{width:100%;border-collapse:collapse;font-size:14px}
+.vis td,.vis th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:start}
+.vis th{color:var(--mut);font-weight:400;font-size:12px}
+.ok{color:#46d97a}.no{color:var(--mut)}.dim{color:#e0b85a}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.chips button{padding:8px 13px;border-radius:18px;border:1px solid var(--line);background:var(--card);min-height:40px}
+.chips button.on{border-color:var(--gold);color:var(--gold)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+.f input{font:16px Rubik,sans-serif;padding:9px;border-radius:9px;border:1px solid var(--line);background:#0a0c10;color:var(--ink);direction:ltr}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{padding:11px 16px;border-radius:11px;background:var(--gold);color:#000;font-weight:500;margin-top:12px;min-height:44px}
+.note{color:var(--mut);font-size:12.5px;margin-top:10px}
+.lay label{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.lay input{width:20px;height:20px;accent-color:var(--gold)}
+.ana{max-width:620px;margin:0 auto;padding:6px 12px 40px;border-top:1px solid var(--line)}
+.anah{font-size:18px;font-weight:500;margin:10px 0 8px}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}
+.tabs button{flex:none;padding:8px 13px;border-radius:18px;border:1px solid var(--line);font-size:13.5px;color:var(--mut);min-height:40px}
+.tabs button.on{background:var(--gold);color:#000;border-color:var(--gold)}
+.pane{padding-top:6px}
+.pane[hidden]{display:none}
+.list{display:flex;flex-direction:column;margin-top:8px}
+.it{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:start;padding:10px 4px;border-bottom:1px solid var(--line);min-height:52px;width:100%}
+.it.sel{background:#1a1f2b}
+.it .mg{font-size:17px;font-weight:700;min-width:42px;text-align:center;border-radius:8px;padding:4px 0;background:#2a1515;color:#ff8b7b}
+.it .pl{font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .dd{font-size:12px;color:var(--mut)}
+.it .tg{font-size:11.5px;color:var(--mut);text-align:end;white-space:nowrap}
+.it .tg b{display:block;color:#5fb0ff;font-weight:500}
+.q{width:100%;font:16px Rubik,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a0c10;color:var(--ink);margin-top:2px}
+.btn2{padding:11px 10px;border-radius:11px;border:1px solid var(--line);background:var(--card);min-height:44px;font-size:14px}
+.banner{margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:#2b1d05;border:1px solid #8a6312;color:#ffd98a;font-size:14px}
+.banner[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.card h3{margin:0 0 6px;font-size:15px;font-weight:500}
+.card p{margin:4px 0;font-size:14px;color:#cfd5e2}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv span:nth-child(odd){color:var(--mut)}
+.bars{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;align-items:end;height:120px;margin:10px 0 4px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.bars i{display:block;border-radius:3px 3px 0 0}
+.bl{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;font-size:10px;color:var(--mut);text-align:center;line-height:1.15}
+table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.st td,.st th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:start}
+.st th{color:var(--mut);font-weight:400}
+.st td.n{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
+.hot{color:var(--gold);font-weight:500}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#000;color:var(--mut);z-index:9}
+</style>
+</head>
+<body>
+<div id="loading">טוען את שעון השמיים…</div>
+<div class="app">
+
+
+  <nav class="tools">
+    <button id="bData"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>נתונים</button>
+    <button id="bSee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>מה רואים</button>
+    <button id="bHands" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M12 12V5M12 12l5 3M12 12l-4 4"/></svg>מחוגים</button>
+    <button id="bPaths" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.4"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/></svg>מסלולים</button>
+    <button id="bLay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>שכבות</button>
+  </nav>
+  <div class="fig" id="fig"><canvas id="cv"></canvas><button id="zReset" hidden>איפוס זום</button></div>
+</div>
+
+<div class="bar"><div class="in">
+  <div class="row">
+    <button class="big on" id="bNow" title="עכשיו"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="19"/><path d="M24 12v12l8 5"/></svg></button>
+    <div class="when"><div class="tm" id="tm">--:--</div><div class="dt" id="dt"></div><div class="hd" id="hd"></div><input type="datetime-local" id="pick" step="60" aria-label="בחירת תאריך ושעה"></div>
+    <button class="big on" id="bDay" title="יום ולילה"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="8"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6M11.3 11.3l4.2 4.2M32.5 32.5l4.2 4.2M11.3 36.7l4.2-4.2M32.5 15.5l4.2-4.2"/><path id="slash" d="M8 40 40 8" stroke-width="2.4"/></svg></button>
+  </div>
+</div></div>
+
+<section class="ana" id="ana">
+  <h2 class="anah">ניתוח נתונים</h2>
+  <div id="eclBanner" class="banner" hidden></div>
+  <div class="tabs" id="tabs"><button data-t="read" class="on">קריאת השעון</button><button data-t="ev">אירועים</button><button data-t="ecl">ליקויים</button><button data-t="stat">ממצאים</button><button data-t="mine">שלי</button></div>
+  <div class="pane" data-p="read" id="pRead"></div>
+  <div class="pane" data-p="ev" hidden>
+    <div class="chips" id="evF"></div>
+    <input id="evQ" class="q" type="search" placeholder="חיפוש לפי מקום או שנה (למשל Japan, 2004)">
+    <div id="evL" class="list"></div>
+  </div>
+  <div class="pane" data-p="ecl" hidden>
+    <div class="two"><button class="btn2" id="eclPrev">◀ הליקוי הקודם</button><button class="btn2" id="eclNext">הליקוי הבא ▶</button></div>
+    <div class="chips" id="eclF"></div>
+    <div id="eclL" class="list"></div>
+    <p class="note">במסורת (סוכה כט ע"א): ליקוי חמה – סימן רע לאומות העולם, ליקוי לבנה – סימן רע לישראל; "ובזמן שישראל עושין רצונו של מקום – אין מתיראין מכל אלו".</p>
+  </div>
+  <div class="pane" data-p="stat" hidden id="pStat"></div>
+  <div class="pane" data-p="mine" hidden>
+    <p class="note" style="margin-top:0">הוסף אירוע (מלחמה, אסון, אירוע אישי) – הוא יישמר במכשיר, ולחיצה עליו תעביר את השעון לרגע הזה.</p>
+    <div class="two"><label class="f">שם האירוע<input id="myN" type="text" style="direction:rtl"></label><label class="f">תאריך ושעה<input id="myT" type="datetime-local"></label></div>
+    <button class="btn" id="myAdd">הוסף</button> <button class="btn" id="myNow" style="background:#1d2230;color:var(--ink)">הוסף את הרגע שעל השעון</button>
+    <div id="myL" class="list"></div>
+  </div>
+</section>
+
+<div class="sheet" id="shData"><div class="box">
+  <h2>נתונים<button data-x>×</button></h2>
+  <section class="top">
+    <div class="moonbox"><canvas id="moon" width="220" height="220"></canvas><b id="ill">–</b><small id="mphase"></small></div>
+    <table class="pl" id="pl"></table>
+  </section>
+  <h3 class="sub">זוויות בין הכוכבים (על גלגל המזלות)</h3>
+  <div class="asp" id="asp"></div>
+</div></div>
+
+<div class="sheet" id="shSee"><div class="box">
+  <h2><span>מה רואים · <span id="seeLoc"></span> <button id="bLoc" style="font-size:13px;color:var(--gold);width:auto;height:auto;padding:4px 8px">שנה מיקום</button></span><button data-x>×</button></h2>
+  <div id="sunInfo" class="note" style="margin:0 0 8px"></div>
+  <table class="vis"><thead><tr><th>כוכב</th><th>מצב</th><th>כיוון</th><th>גובה</th><th>זריחה הבאה</th><th>שקיעה הבאה</th></tr></thead><tbody id="visB"></tbody></table>
+  <p class="note">"נראה" = מעל האופק כשהשמיים חשוכים מספיק. כוכב חמה ונוגה נראים רק סמוך לזריחה או לשקיעה.</p>
+</div></div>
+
+<div class="sheet" id="shLoc"><div class="box">
+  <h2>מיקום<button data-x>×</button></h2>
+  <div class="chips" id="cities"></div>
+  <div class="two">
+    <label class="f">קו רוחב<input id="lat" type="number" step="0.01" inputmode="decimal"></label>
+    <label class="f">קו אורך<input id="lon" type="number" step="0.01" inputmode="decimal"></label>
+  </div>
+  <button class="btn" id="setLoc">שמור מיקום</button>
+  <button class="btn" id="gps" style="background:#1d2230;color:var(--ink)">מיקום GPS</button>
+  <p class="note" id="gpsNote">באפליקציה המותקנת המיקום יילקח אוטומטית מה-GPS.</p>
+</div></div>
+
+<div class="sheet" id="shLay"><div class="box lay">
+  <h2>שכבות<button data-x>×</button></h2>
+  <p class="sub" style="margin-top:0">שיטת המזלות</p>
+  <div class="chips" id="zsys"></div>
+  <p class="note" id="zsysNote" style="margin-top:-6px"></p>
+  <label><input type="checkbox" data-k="asp">זוויות בין הכוכבים (קווים על השעון)</label>
+  <label><input type="checkbox" data-k="sky" checked>הרקיע — קבוצות המזלות</label>
+  <label><input type="checkbox" data-k="tropics" checked>קו המשווה וחוגי הסרטן והגדי</label>
+  <label><input type="checkbox" data-k="grid">רשת קווי אורך ורוחב</label>
+  <label><input type="checkbox" data-k="labels" checked>שמות הכוכבים על המפה</label>
+  <label><input type="checkbox" data-k="me" checked>הנקודה שלי</label>
+</div></div>
+
+<script src="astronomy.js"></script>
+<script>
+{
+const A = Astronomy, D2R = Math.PI/180, R2D = 180/Math.PI;
+const VS = '︎';
+const B = [
+ {id:'Sun',he:'שמש',c:'#ffcc33',g:'☉'},
+ {id:'Moon',he:'ירח',c:'#dfe4ee',g:'☽'},
+ {id:'Mercury',he:'כוכב חמה',c:'#6fd6c6',g:'☿'},
+ {id:'Venus',he:'נוגה',c:'#f5a3cf',g:'♀'},
+ {id:'Mars',he:'מאדים',c:'#ff5f4d',g:'♂'},
+ {id:'Jupiter',he:'צדק',c:'#ffa94d',g:'♃'},
+ {id:'Saturn',he:'שבתאי',c:'#cdb57b',g:'♄'}];
+const SIGNS = [['טלה','♈'],['שור','♉'],['תאומים','♊'],['סרטן','♋'],['אריה','♌'],['בתולה','♍'],['מאזניים','♎'],['עקרב','♏'],['קשת','♐'],['גדי','♑'],['דלי','♒'],['דגים','♓']];
+const ZN = {Psc:['דגים','♓'],Ari:['טלה','♈'],Tau:['שור','♉'],Gem:['תאומים','♊'],Cnc:['סרטן','♋'],Leo:['אריה','♌'],Vir:['בתולה','♍'],Lib:['מאזניים','♎'],Sco:['עקרב','♏'],Oph:['נושא הנחש','⛎'],Sgr:['קשת','♐'],Cap:['גדי','♑'],Aqr:['דלי','♒']};
+const ZSYS = [['iau','לפי גבולות הכוכבים (13)','כל מזל באורך האמיתי של קבוצת הכוכבים שלו, כולל נושא הנחש. עקרב כשבוע, בתולה כ-45 יום.'],
+              ['sid','12 שווים לפי הכוכבים','12 חלקים שווים של 30°, מוזזים כך שיישבו על הכוכבים (השיטה ההודית).'],
+              ['trop','12 שווים לפי נקודת השוויון','השיטה המערבית המקובלת: טלה מתחיל ביום השוויון באביב. מוזזת כ-24° מהכוכבים.']];
+const ASPECTS = [{a:0,n:'צירוף',o:8,c:'#ffd84d'},{a:60,n:'שישית',o:5,c:'#5fb0ff'},{a:90,n:'רבוע',o:7,c:'#ff5f4d'},{a:120,n:'משולש',o:7,c:'#46d97a'},{a:180,n:'נוכח',o:8,c:'#ff8b3d'}];
+const CITIES = [['איתמר',32.17,35.31],['ירושלים',31.78,35.22],['תל אביב',32.08,34.78],['אילת',29.56,34.95],['ניו יורק',40.71,-74.01],['לונדון',51.51,-0.13],['טוקיו',35.68,139.69],['סידני',-33.87,151.21]];
+const UNITS = [['דקה','min'],['שעה','h'],['יום','d'],['חודש','mo'],['שנה','y']];
+const $ = id => document.getElementById(id);
+const store = { get(k,d){try{const v=localStorage.getItem('sk_'+k);return v?JSON.parse(v):d}catch(e){return d}}, set(k,v){try{localStorage.setItem('sk_'+k,JSON.stringify(v))}catch(e){}} };
+
+let T = new Date(), live = true, unit = store.get('unit','h'), playing = false;
+let loc = store.get('loc',{name:'איתמר',lat:32.17,lon:35.31});
+const opt = Object.assign({hands:true,sky:true,asp:false,day:true,paths:true,tropics:true,grid:false,labels:true,me:true}, store.get('opt',{}));
+
+/* ---------- astronomy ---------- */
+let CUR=null, SKY=null, zsys=store.get('zsys','iau'), IAU=null, IAUyr=null, SEGS=[];
+// zodiac segments in ecliptic longitude of date
+function buildSegs(date){
+  const yrs=(+date-946728000000)/31557600000;
+  if(zsys==='trop') return SIGNS.map((z,i)=>({n:z[0],g:z[1],L0:i*30,w:30}));
+  if(zsys==='sid'){ const ay=23.853+yrs*50.29/3600; return SIGNS.map((z,i)=>({n:z[0],g:z[1],L0:norm360(i*30+ay),w:30})); }
+  const yr=Math.round(yrs);
+  if(IAU && IAUyr===yr) return IAU;
+  const t=A.MakeTime(date), ect=A.Rotation_ECT_EQD(t), inv=A.InverseRotation(A.Rotation_EQJ_EQD(t)), raw=[];
+  let prev=null;
+  for(let L=0;L<360;L+=0.1){ const a=L*D2R, v=A.RotateVector(inv,A.RotateVector(ect,new A.Vector(Math.cos(a),Math.sin(a),0,t)));
+    const j=A.EquatorFromVector(v), c=A.Constellation(j.ra,j.dec).symbol; if(c!==prev){raw.push([c,L]);prev=c} }
+  if(raw.length>1 && raw[0][0]===raw[raw.length-1][0]){ raw[0][1]=raw[raw.length-1][1]-360; raw.pop(); }
+  IAU=raw.map((r,i)=>{const nx=raw[(i+1)%raw.length][1]; const z=ZN[r[0]]||[r[0],'✦']; return {n:z[0],g:z[1],L0:norm360(r[1]),w:norm360(nx-r[1])||360}});
+  IAUyr=yr; return IAU;
+}
+const mulRot=(R,x,y,z)=>[R[0][0]*x+R[1][0]*y+R[2][0]*z, R[0][1]*x+R[1][1]*y+R[2][1]*z, R[0][2]*x+R[1][2]*y+R[2][2]*z];
+// J2000 RA/Dec (deg) -> [lat, map lon] now (firmament turns with sidereal time)
+function skyLL(ra,dec){ const a=ra*D2R,d=dec*D2R, v=mulRot(CUR.rot.rot,Math.cos(d)*Math.cos(a),Math.cos(d)*Math.sin(a),Math.sin(d));
+  return [Math.asin(v[2])*R2D, norm180(Math.atan2(v[1],v[0])*R2D-CUR.gast*15)]; }
+// ecliptic longitude (zodiac degree) -> map lon now
+function eclLon(L){ const a=L*D2R, v=mulRot(CUR.ect.rot,Math.cos(a),Math.sin(a),0); return norm180(Math.atan2(v[1],v[0])*R2D-CUR.gast*15); }
+const norm360 = x => ((x%360)+360)%360, norm180 = x => norm360(x+180)-180;
+function compute(date){
+  const t = A.MakeTime(date), t2 = A.MakeTime(new Date(+date+43200e3));
+  const rot = A.Rotation_EQJ_EQD(t), gast = A.SiderealTime(t);
+  CUR = {rot, gast, ect:A.Rotation_ECT_EQD(t)};
+  const ob = new A.Observer(loc.lat, loc.lon, 0);
+  return B.map(b => {
+    const gv = A.GeoVector(b.id,t,true), eq = A.EquatorFromVector(A.RotateVector(rot,gv));
+    const elon = A.Ecliptic(gv).elon, elon2 = A.Ecliptic(A.GeoVector(b.id,t2,true)).elon;
+    const te = A.Equator(b.id,t,ob,true,true), hz = A.Horizon(t,ob,te.ra,te.dec,'normal');
+    return {...b, dec:eq.dec, lat:eq.dec, lon:norm180((eq.ra-gast)*15), elon, rx: b.id!=='Sun'&&b.id!=='Moon'&&norm180(elon2-elon)<0, alt:hz.altitude, az:hz.azimuth};
+  });
+}
+function aspects(P){
+  const out=[];
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
+    const d=Math.abs(norm180(P[i].elon-P[j].elon));
+    for(const a of ASPECTS){const orb=Math.abs(d-a.a); if(orb<=a.o) out.push({p:P[i],q:P[j],a,orb});}
+  }
+  return out.sort((x,y)=>x.orb-y.orb);
+}
+const fmtDeg = x => { const s=x<0?'-':''; x=Math.abs(x); let d=Math.floor(x), m=Math.round((x-d)*60); if(m===60){d++;m=0} return s+d+'°'+String(m).padStart(2,'0')+'′'; };
+const signOf = el => { for(const z of SEGS){ const d=norm360(el-z.L0); if(d<z.w) return {n:z.n,g:z.g,d}; } return {n:'',g:'',d:0}; };
+const DIRS=['צפון','צפון-מזרח','מזרח','דרום-מזרח','דרום','דרום-מערב','מערב','צפון-מערב'];
+const dirOf = az => DIRS[Math.round(az/45)%8];
+const hhmm = d => d ? d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}) : '—';
+
+/* ---------- canvas & map ---------- */
+const cv=$('cv'), ctx=cv.getContext('2d');
+const dayImg=new Image(), nightImg=new Image();
+let S=600, dpr=1, cx=300, Rm=240, Ri=255, Ro=296;
+const MS=300, mask=document.createElement('canvas'); mask.width=mask.height=MS;
+const mctx=mask.getContext('2d'), mdata=mctx.createImageData(MS,MS);
+const sLat=new Float32Array(MS*MS), cLat=new Float32Array(MS*MS), pLon=new Float32Array(MS*MS);
+for(let y=0;y<MS;y++)for(let x=0;x<MS;x++){
+  const dx=(x+.5-MS/2)/(MS/2), dy=(y+.5-MS/2)/(MS/2), r=Math.hypot(dx,dy), la=(90-r*180)*D2R, k=y*MS+x;
+  sLat[k]=Math.sin(la); cLat[k]=Math.cos(la); pLon[k]=Math.atan2(dx,dy);
+}
+const NL=1024, night=document.createElement('canvas'); night.width=night.height=NL; const nctx=night.getContext('2d');
+function buildNight(sun){
+  const sd=Math.sin(sun.dec*D2R), cd=Math.cos(sun.dec*D2R), sl=sun.lon*D2R, a=mdata.data;
+  for(let k=0;k<MS*MS;k++){
+    const alt=Math.asin(sLat[k]*sd+cLat[k]*cd*Math.cos(pLon[k]-sl))*R2D;
+    let v=(0.8-alt)/9.8; v=v<0?0:v>1?1:v; v=v*v*(3-2*v);
+    a[k*4+3]=v*255;
+  }
+  mctx.putImageData(mdata,0,0);
+  nctx.globalCompositeOperation='source-over'; nctx.clearRect(0,0,NL,NL);
+  nctx.drawImage(nightImg,0,0,NL,NL);
+  nctx.globalCompositeOperation='destination-in'; nctx.imageSmoothingEnabled=true;
+  nctx.drawImage(mask,0,0,NL,NL);
+  nctx.globalCompositeOperation='source-over';
+}
+const xy = (lat,lon) => { const r=(90-lat)/180*Rm, l=lon*D2R; return [cx+r*Math.sin(l), cx+r*Math.cos(l)]; };
+const ringXY = (lon,r) => { const a=lon*D2R; return [cx+r*Math.sin(a), cx+r*Math.cos(a)]; };
+
+function resize(){
+  const w=$('fig').clientWidth; dpr=Math.min(window.devicePixelRatio||1,3); S=w;
+  cv.width=Math.round(w*dpr); cv.height=Math.round(w*dpr);
+  cx=S/2; Ro=S/2-3; Ri=Ro-S*0.072; Rm=Ri-S*0.018;
+  render();
+}
+function circle(r,color,w,dash){ctx.beginPath();ctx.arc(cx,cx,r,0,7);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.stroke();ctx.setLineDash([])}
+function drawMoonDisc(c,x,y,r,phase){
+  c.save(); c.translate(x,y);
+  c.beginPath(); c.arc(0,0,r,0,7); c.fillStyle='#1b1d22'; c.fill();
+  if(phase>180) c.scale(-1,1);
+  const p=(phase>180?360-phase:phase)*D2R, k=Math.cos(p);
+  c.beginPath(); c.arc(0,0,r,-Math.PI/2,Math.PI/2,false);
+  c.ellipse(0,0,Math.abs(r*k)+0.001,r,0,Math.PI/2,-Math.PI/2,k>0);
+  const g=c.createRadialGradient(-r*.3,-r*.3,r*.1,0,0,r); g.addColorStop(0,'#f3f1ea'); g.addColorStop(1,'#a9aab0');
+  c.fillStyle=g; c.fill();
+  c.restore();
+}
+
+let P=[], ASP=[], lastNightKey='', n=0, zs=1, zx=0, zy=0;
+function render(){
+  if(n<3) return;
+  P=compute(T); ASP=aspects(P);
+  const sun=P[0], moonPh=A.MoonPhase(A.MakeTime(T));
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
+
+  // zodiac ring — turns with the firmament
+  SEGS=buildSegs(T);
+  SEGS.forEach((z,i)=>{
+    const l0=eclLon(z.L0), dl=norm360(eclLon(z.L0+z.w)-l0)||360, f0=Math.PI/2-l0*D2R;
+    ctx.beginPath(); ctx.moveTo(cx,cx); ctx.arc(cx,cx,Ro,f0,f0-dl*D2R,true); ctx.closePath();
+    ctx.fillStyle=i%2?'#0c0f16':'#151a26'; ctx.fill();
+  });
+  for(let L=0;L<360;L+=5){ const [x1,y1]=ringXY(eclLon(L),Ri), [x2,y2]=ringXY(eclLon(L),Ri+S*.012);
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle='#3a4152';ctx.lineWidth=1;ctx.stroke(); }
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const z of SEGS){
+    const lb=eclLon(z.L0), [x1,y1]=ringXY(lb,Ri), [x2,y2]=ringXY(lb,Ro);
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle='#59627a';ctx.lineWidth=1.3;ctx.stroke();
+    const [x,y]=ringXY(eclLon(z.L0+z.w/2),(Ri+Ro)/2+S*.004), narrow=z.w<16;
+    ctx.fillStyle='#d8c58f'; ctx.font=`${S*(narrow?.026:.03)}px "Segoe UI Symbol","Noto Sans Symbols 2","Noto Sans Symbols",sans-serif`;
+    ctx.fillText(z.g+VS,x,narrow?y:y-S*.012);
+    if(!narrow){ ctx.fillStyle='#8c93a3'; ctx.font=`${Math.max(9,S*(z.n.length>6?.016:.019))}px Rubik,sans-serif`; ctx.fillText(z.n,x,y+S*.016); }
+  }
+  circle(Ri,'#4a5266',1); circle(Ro,'#4a5266',1);
+
+  // map
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cx,Rm,0,7); ctx.clip();
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,S,S);
+  ctx.drawImage(dayImg,cx-Rm,cx-Rm,Rm*2,Rm*2);
+  if(opt.day){
+    const key=Math.round(sun.dec*20)+','+Math.round(sun.lon*5);
+    if(key!==lastNightKey){buildNight(sun);lastNightKey=key}
+    ctx.drawImage(night,cx-Rm,cx-Rm,Rm*2,Rm*2);
+  }
+  const [sx,sy]=xy(sun.lat,sun.lon);
+  ctx.globalCompositeOperation='screen';
+  const gl=ctx.createRadialGradient(sx,sy,0,sx,sy,Rm*(opt.day?.42:.2));
+  gl.addColorStop(0,'rgba(255,245,200,.55)'); gl.addColorStop(.25,'rgba(255,230,150,.18)'); gl.addColorStop(1,'rgba(255,230,150,0)');
+  ctx.fillStyle=gl; ctx.fillRect(0,0,S,S); ctx.globalCompositeOperation='source-over';
+  if(opt.grid){
+    for(let la=-75;la<90;la+=15) circle((90-la)/180*Rm,'rgba(255,255,255,.18)',.7);
+    for(let lo=0;lo<360;lo+=15){const [x,y]=xy(-90,lo);ctx.beginPath();ctx.moveTo(cx,cx);ctx.lineTo(x,y);ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=.7;ctx.stroke()}
+  }
+  if(opt.tropics){
+    circle((90-23.44)/180*Rm,'#c0182a',1.6); circle((90+23.44)/180*Rm,'#c0182a',1.6); circle(Rm/2,'rgba(255,255,255,.75)',1.2);
+  }
+  if(opt.paths) for(const p of P) circle((90-p.lat)/180*Rm,p.c+'aa',1.1,[5,4]);
+  if(opt.sky && SKY){
+    ctx.lineWidth=1.3; ctx.strokeStyle='rgba(255,226,150,.75)'; ctx.fillStyle='#fff6dc';
+    for(const [,pl] of SKY.lines){
+      const pts=pl.map(([ra,de])=>{const [la,lo]=skyLL(ra,de);return xy(la,lo)});
+      ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
+      for(const [x,y] of pts){ctx.beginPath();ctx.arc(x,y,S*.0042,0,7);ctx.fill()}
+    }
+    ctx.font=`${Math.max(9,S*.018)}px Rubik,sans-serif`; ctx.lineWidth=2.5;
+    for(const [n,ra,de] of SKY.labels){ const [la,lo]=skyLL(ra,de), [x,y]=xy(la,lo);
+      ctx.strokeStyle='rgba(0,0,0,.7)'; ctx.strokeText(n,x,y+S*.03); ctx.fillStyle='rgba(255,217,138,.8)'; ctx.fillText(n,x,y+S*.03); }
+  }
+  ctx.restore();
+  // soft rim
+  const rim=ctx.createRadialGradient(cx,cx,Rm*.93,cx,cx,Rm*1.01); rim.addColorStop(0,'rgba(255,255,255,0)'); rim.addColorStop(1,'rgba(235,242,255,.35)');
+  ctx.beginPath(); ctx.arc(cx,cx,Rm,0,7); ctx.fillStyle=rim; ctx.fill();
+
+  // aspect chords
+  if(opt.asp) for(const s of ASP){
+    const [x1,y1]=ringXY(s.p.lon,Ri-2), [x2,y2]=ringXY(s.q.lon,Ri-2);
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.strokeStyle=s.a.c; ctx.globalAlpha=Math.max(.35,1-s.orb/s.a.o*.7); ctx.lineWidth=2; ctx.stroke(); ctx.globalAlpha=1;
+  }
+  // hands
+  const tiers=[...P].sort((a,b)=>norm360(a.lon)-norm360(b.lon)); let prev=-99, tier=0;
+  for(const p of tiers){ tier = (norm360(p.lon-prev)<7)? tier+1 : 0; p.tier=tier; prev=p.lon; }
+  if(opt.hands) for(const p of P){
+    const [x,y]=ringXY(p.lon,Ri); ctx.beginPath(); ctx.moveTo(cx,cx); ctx.lineTo(x,y);
+    ctx.strokeStyle=p.c; ctx.globalAlpha=.8; ctx.lineWidth=p.id==='Sun'||p.id==='Moon'?2.6:1.7; ctx.stroke(); ctx.globalAlpha=1;
+  }
+  if(opt.hands){ctx.beginPath();ctx.arc(cx,cx,S*.012,0,7);ctx.fillStyle='#e8e2c8';ctx.fill()}
+  for(const p of P){
+    const r=Rm-S*.03-p.tier*S*.052, [x,y]=ringXY(p.lon,r), rr=S*.024;
+    ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.fillStyle='#0b0d12'; ctx.fill(); ctx.strokeStyle=p.c; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=p.c; ctx.font=`${S*.03}px "Segoe UI Symbol","Noto Sans Symbols",sans-serif`; ctx.fillText(p.g+VS,x,y+1);
+  }
+
+  // bodies on map
+  const boxes=[];
+  for(const p of [...P].reverse()){
+    const [x,y]=xy(p.lat,p.lon);
+    if(p.id==='Sun'){
+      const g=ctx.createRadialGradient(x,y,0,x,y,S*.035); g.addColorStop(0,'#fff'); g.addColorStop(.3,'#ffe27a'); g.addColorStop(1,'rgba(255,200,60,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,S*.035,0,7); ctx.fill();
+    } else if(p.id==='Moon'){
+      drawMoonDisc(ctx,x,y,S*.019,moonPh); if(ECL.length){const ec=eclAt(+T); if(ec&&ec.now&&ec.e.k==='L'){ctx.beginPath();ctx.arc(x,y,S*.019,0,7);ctx.fillStyle=ec.e.kind==='total'&&Math.abs(ec.d)<ec.e.tot*6e4?'rgba(170,40,10,.75)':'rgba(120,40,20,.45)';ctx.fill()}} ctx.beginPath(); ctx.arc(x,y,S*.019,0,7); ctx.strokeStyle='#0008'; ctx.lineWidth=1; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(x,y,S*.011,0,7); ctx.fillStyle=p.c; ctx.fill(); ctx.strokeStyle='#000'; ctx.lineWidth=1.2; ctx.stroke();
+    }
+    if(opt.labels && p.id!=='Sun'){
+      ctx.font=`500 ${Math.max(10,S*.021)}px Rubik,sans-serif`; ctx.lineWidth=3; ctx.strokeStyle='#000b';
+      const w=ctx.measureText(p.he).width, h=S*.026; let ty=y-S*.033;
+      for(const c of [y-S*.033, y+S*.035, y-S*.06, y+S*.062]){ ty=c; if(!boxes.some(b=>Math.abs(b.x-x)<(b.w+w)/2+2&&Math.abs(b.y-c)<h)) break; }
+      boxes.push({x,y:ty,w}); ctx.strokeText(p.he,x,ty); ctx.fillStyle=p.c; ctx.fillText(p.he,x,ty);
+    }
+  }
+  if(selEv){ const [x,y]=xy(selEv.la,selEv.lo), r0=S*.02;
+    for(const k of [1,1.8,2.6]){ctx.beginPath();ctx.arc(x,y,r0*k,0,7);ctx.strokeStyle=`rgba(255,70,50,${1.1-k*.35})`;ctx.lineWidth=2;ctx.stroke()}
+    ctx.beginPath();ctx.arc(x,y,S*.008,0,7);ctx.fillStyle='#ff3b2f';ctx.fill();
+    ctx.font=`700 ${Math.max(11,S*.024)}px Rubik,sans-serif`;ctx.lineWidth=3;ctx.strokeStyle='#000c';const lb='M'+(selEv.m||'?');ctx.strokeText(lb,x,y+r0*3.4);ctx.fillStyle='#ff8b7b';ctx.fillText(lb,x,y+r0*3.4); }
+  if(ECL.length){ const ec=eclAt(+T); if(ec&&ec.e.k==='S'&&ec.e.la!=null){ const [x,y]=xy(ec.e.la,ec.e.lo);
+    const g=ctx.createRadialGradient(x,y,0,x,y,S*.05); g.addColorStop(0,'rgba(0,0,0,.85)'); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,S*.05,0,7); ctx.fill();
+    ctx.font=`500 ${Math.max(10,S*.02)}px Rubik,sans-serif`; ctx.fillStyle='#c9c3ff'; ctx.fillText('שיא הליקוי',x,y+S*.06); } }
+  if(opt.me){
+    const [x,y]=xy(loc.lat,loc.lon);
+    ctx.beginPath(); ctx.arc(x,y,S*.009,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#e33'; ctx.lineWidth=2.2; ctx.stroke();
+  }
+  renderPanel(moonPh);
+}
+
+/* ---------- panels ---------- */
+const mcv=$('moon'), mc=mcv.getContext('2d');
+function renderPanel(ph){
+  mc.clearRect(0,0,220,220); drawMoonDisc(mc,110,110,100,ph);
+  const ill=A.Illumination('Moon',A.MakeTime(T)).phase_fraction*100;
+  $('ill').textContent=ill.toFixed(1)+'%';
+  $('mphase').textContent = ph<10||ph>350?'מולד':ph<170?'ירח מתמלא':ph<190?'ירח מלא':'ירח מתמעט';
+  $('pl').innerHTML = P.map(p=>{const s=signOf(p.elon);return `<tr><td class="g" style="color:${p.c}">${p.g}${VS}</td><td class="n">${p.he}${p.rx?'<span class="rx">נסוג</span>':''}</td><td class="s">${s.g}${VS} ${s.n} ${fmtDeg(s.d)}</td><td class="d" title="נטייה">${fmtDeg(p.dec)}</td></tr>`}).join('');
+  $('asp').innerHTML = ASP.length ? ASP.map(s=>`<span style="border-color:${s.a.c}66"><b style="color:${s.p.c}">${s.p.he}</b> ${s.a.n} <b style="color:${s.q.c}">${s.q.he}</b> <em>${s.orb.toFixed(1)}°</em></span>`).join('') : '<span><em>אין זוויות מרכזיות כרגע</em></span>';
+  const loc2={hour:'2-digit',minute:'2-digit',hour12:false};
+  $('tm').innerHTML=(live?'<span class="live"></span>':'')+T.toLocaleTimeString('en-GB',loc2);
+  $('dt').textContent=T.toLocaleDateString('en-GB');
+  let hd=''; try{hd=new Intl.DateTimeFormat('he-u-ca-hebrew',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(T)}catch(e){}
+  $('hd').textContent=hd;
+  $('bNow').classList.toggle('on',live);
+  if($('shSee').classList.contains('open')) renderSee();
+  renderRead();
+}
+function renderSee(){
+  const ob=new A.Observer(loc.lat,loc.lon,0), t=A.MakeTime(T), sunAlt=P[0].alt;
+  $('seeLoc').textContent=loc.name;
+  $('sunInfo').textContent = sunAlt>0?'עכשיו יום — השמש בגובה '+sunAlt.toFixed(0)+'°': sunAlt>-6?'דמדומים':sunAlt>-18?'דמדומים מאוחרים — כמעט חושך':'לילה חשוך';
+  $('visB').innerHTML=P.map(p=>{
+    let st,cl;
+    if(p.alt<=0){st='מתחת לאופק';cl='no'}
+    else if(p.id==='Sun'||p.id==='Moon'){st='נראה';cl='ok'}
+    else if(sunAlt<-6&&p.alt>3){st='נראה';cl='ok'}
+    else {st='מעל האופק, באור';cl='dim'}
+    const rs=A.SearchRiseSet(p.id,ob,+1,t,1.2), ss=A.SearchRiseSet(p.id,ob,-1,t,1.2);
+    return `<tr><td style="color:${p.c}">${p.g}${VS} ${p.he}</td><td class="${cl}">${st}</td><td>${p.alt>0?dirOf(p.az):'—'}</td><td style="direction:ltr;text-align:start">${p.alt.toFixed(0)}°</td><td>${hhmm(rs&&rs.date)}</td><td>${hhmm(ss&&ss.date)}</td></tr>`;
+  }).join('');
+}
+
+/* ---------- time control ---------- */
+function step_unused(n){
+  stopFling(); live=false; const d=new Date(T);
+  if(unit==='min') d.setTime(+d+n*60e3); else if(unit==='h') d.setTime(+d+n*36e5);
+  else if(unit==='d') d.setTime(+d+n*864e5); else if(unit==='mo') d.setMonth(d.getMonth()+n); else d.setFullYear(d.getFullYear()+n);
+  T=d; schedule();
+}
+let raf=0; function schedule(){ if(!raf) raf=requestAnimationFrame(()=>{raf=0;render()}); }
+const pick=$('pick');
+$('bNow').onclick=()=>{stopFling();live=true;selEv=null;T=new Date();schedule()};
+pick.addEventListener('focus',()=>{const d=new Date(+T-T.getTimezoneOffset()*6e4);pick.value=d.toISOString().slice(0,16)});
+pick.addEventListener('change',()=>{ if(!pick.value) return; const d=new Date(pick.value); if(!isNaN(d)){stopFling();live=false;selEv=null;T=d;schedule()} });
+setInterval(()=>{ if(live){T=new Date();schedule()} },1000);
+
+// gestures: 1 finger = rotate time (with momentum); 2 fingers = zoom (no rotating); zoomed 1 finger = pan
+const ptr=new Map(); let mode=null, rotA=null, vel=0, lastMv=0, fling=0, pinch=null, panS=null, lastTap=0;
+const rel=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+const angAt=([x,y])=>{const dx=x-S/2, dy=y-S/2; return Math.hypot(dx,dy)<S*.06?null:Math.atan2(dy,dx)};
+function clampPan(){ zx=Math.min(0,Math.max(S-S*zs,zx)); zy=Math.min(0,Math.max(S-S*zs,zy)); $('zReset').hidden=zs<1.02; }
+function stopFling(){ if(fling){cancelAnimationFrame(fling);fling=0} }
+function startFling(){
+  let last=performance.now();
+  const f=ts=>{ const dt=Math.min(50,ts-last); last=ts; T=new Date(+T+vel*dt/(2*Math.PI)*864e5); vel*=Math.exp(-dt/900);
+    render(); fling=Math.abs(vel)>4e-5?requestAnimationFrame(f):0; };
+  fling=requestAnimationFrame(f);
+}
+cv.addEventListener('pointerdown',e=>{
+  stopFling(); cv.setPointerCapture(e.pointerId); const p=rel(e); ptr.set(e.pointerId,p);
+  if(ptr.size===2){ const [a,b]=[...ptr.values()]; pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:zs,wx:((a[0]+b[0])/2-zx)/zs,wy:((a[1]+b[1])/2-zy)/zs}; mode='pinch'; return; }
+  if(ptr.size>2) return;
+  const now=performance.now(); if(now-lastTap<300 && zs>1.02){ zs=1;zx=zy=0;clampPan();schedule(); } lastTap=now;
+  if(zs>1.02){ mode='pan'; panS=[p[0]-zx,p[1]-zy]; }
+  else { mode='rot'; rotA=angAt(p); vel=0; lastMv=now; }
+});
+cv.addEventListener('pointermove',e=>{
+  if(!ptr.has(e.pointerId)) return; const p=rel(e); ptr.set(e.pointerId,p);
+  if(mode==='pinch' && ptr.size===2){
+    const [a,b]=[...ptr.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]), mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2;
+    zs=Math.min(6,Math.max(1,pinch.z*d/pinch.d)); zx=mx-pinch.wx*zs; zy=my-pinch.wy*zs; clampPan(); schedule(); return;
+  }
+  if(mode==='pan'){ zx=p[0]-panS[0]; zy=p[1]-panS[1]; clampPan(); schedule(); return; }
+  if(mode==='rot'){
+    const a=angAt(p); if(a===null||rotA===null){rotA=a;return}
+    let d=a-rotA; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; rotA=a;
+    const now=performance.now(), dt=Math.max(1,now-lastMv); lastMv=now; vel=.6*(d/dt)+.4*vel;
+    live=false; T=new Date(+T+d/(2*Math.PI)*864e5); schedule();
+  }
+});
+const up=e=>{
+  ptr.delete(e.pointerId);
+  if(mode==='rot' && ptr.size===0){ if(performance.now()-lastMv<80 && Math.abs(vel)>3e-4) startFling(); }
+  if(ptr.size===0) mode=null; else if(mode==='pinch') mode='none';
+};
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{ e.preventDefault(); const [x,y]=rel(e), wx=(x-zx)/zs, wy=(y-zy)/zs;
+  zs=Math.min(6,Math.max(1,zs*Math.exp(-e.deltaY*.0015))); zx=x-wx*zs; zy=y-wy*zs; clampPan(); schedule(); },{passive:false});
+$('zReset').onclick=()=>{zs=1;zx=zy=0;clampPan();schedule()};
+
+/* ---------- toggles & sheets ---------- */
+function saveOpt(){store.set('opt',opt)}
+const tog=(id,k)=>{const b=$(id);b.classList.toggle('on',opt[k]);b.onclick=()=>{opt[k]=!opt[k];b.classList.toggle('on',opt[k]);if(k==='day')$('slash').style.display=opt.day?'none':'';saveOpt();schedule()}};
+tog('bHands','hands'); tog('bPaths','paths'); tog('bDay','day'); $('slash').style.display=opt.day?'none':'';
+for(const c of document.querySelectorAll('#shLay input')){c.checked=!!opt[c.dataset.k]; c.onchange=()=>{opt[c.dataset.k]=c.checked;saveOpt();schedule()}}
+const open=id=>$(id).classList.add('open');
+for(const s of document.querySelectorAll('.sheet')) s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-x]'))s.classList.remove('open')});
+$('bSee').onclick=()=>{open('shSee');renderSee()};
+$('bLay').onclick=()=>{renderZsys();open('shLay')};
+$('bData').onclick=()=>{open('shData');schedule()};
+function renderZsys(){ $('zsys').innerHTML=ZSYS.map(z=>`<button data-z="${z[0]}" class="${z[0]===zsys?'on':''}">${z[1]}</button>`).join(''); $('zsysNote').textContent=ZSYS.find(z=>z[0]===zsys)[2]; }
+$('zsys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;zsys=b.dataset.z;store.set('zsys',zsys);renderZsys();schedule()});
+$('bLoc').onclick=()=>{$('shSee').classList.remove('open');$('lat').value=loc.lat;$('lon').value=loc.lon;renderCities();open('shLoc')};
+function renderCities(){$('cities').innerHTML=CITIES.map((c,i)=>`<button data-i="${i}" class="${c[0]===loc.name?'on':''}">${c[0]}</button>`).join('')}
+$('cities').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=CITIES[b.dataset.i];setLoc({name:c[0],lat:c[1],lon:c[2]})});
+function setLoc(l){loc=l;store.set('loc',loc);store.set('manualLoc',l.name!=='מיקום GPS');$('lat').value=l.lat;$('lon').value=l.lon;renderCities();schedule()}
+$('setLoc').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value); if(isFinite(la)&&isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180) setLoc({name:'מיקום שלי',lat:la,lon:lo}); $('shLoc').classList.remove('open')};
+$('gps').onclick=()=>{ try{ navigator.geolocation.getCurrentPosition(p=>setLoc({name:'מיקום GPS',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)}),()=>{$('gpsNote').textContent='ה-GPS לא זמין בתצוגה הזו — בחר עיר או הקלד קואורדינטות. באפליקציה המותקנת זה יעבוד.'})}catch(e){$('gpsNote').textContent='ה-GPS לא זמין בתצוגה הזו.'} };
+
+/* ---------- analysis: events, eclipses, findings ---------- */
+const STAT={"N": {"all": 1627, "m8": 108, "deadly": 140, "ts": 49}, "phaseBins": {"base": [12.3, 12.4, 13, 12.5, 12.3, 12.6, 12.6, 12.2], "all": [11.4, 13.5, 11.8, 11.6, 12, 12.5, 13.6, 13.6], "m8": [17.6, 16.7, 13, 7.4, 6.5, 15.7, 9.3, 13.9], "deadly": [14.3, 17.1, 12.1, 12.1, 12.1, 7.9, 12.9, 11.4], "ts": [4.1, 12.2, 14.3, 6.1, 12.2, 16.3, 28.6, 6.1]}, "meanAsp": {"base": 5.98, "all": 5.9, "m8": 5.75, "deadly": 5.73, "ts": 5.92}, "basic": [{"set": "all", "k": "syzygy", "obs": 32.4, "exp": 32.8, "z": -0.34}, {"set": "all", "k": "newm", "obs": 16, "exp": 16.4, "z": -0.41}, {"set": "all", "k": "fullm", "obs": 16.4, "exp": 16.4, "z": -0.02}, {"set": "all", "k": "mercRx", "obs": 18.1, "exp": 19.2, "z": -1.14}, {"set": "all", "k": "ecl3", "obs": 7.8, "exp": 7.3, "z": 0.81}, {"set": "all", "k": "moonOverUnder", "obs": 30.8, "exp": 33.4, "z": -2.25}, {"set": "all", "k": "perigee", "obs": 6.7, "exp": 6.8, "z": -0.15}, {"set": "m8", "k": "syzygy", "obs": 34.3, "exp": 32.8, "z": 0.33}, {"set": "m8", "k": "newm", "obs": 25.9, "exp": 16.4, "z": 2.69}, {"set": "m8", "k": "fullm", "obs": 8.3, "exp": 16.4, "z": -2.27}, {"set": "m8", "k": "mercRx", "obs": 17.6, "exp": 19.2, "z": -0.42}, {"set": "m8", "k": "ecl3", "obs": 7.4, "exp": 7.3, "z": 0.05}, {"set": "m8", "k": "moonOverUnder", "obs": 28.7, "exp": 33.4, "z": -1.04}, {"set": "m8", "k": "perigee", "obs": 9.3, "exp": 6.8, "z": 1.02}, {"set": "deadly", "k": "syzygy", "obs": 34.3, "exp": 32.8, "z": 0.38}, {"set": "deadly", "k": "newm", "obs": 19.3, "exp": 16.4, "z": 0.94}, {"set": "deadly", "k": "fullm", "obs": 15, "exp": 16.4, "z": -0.46}, {"set": "deadly", "k": "mercRx", "obs": 17.9, "exp": 19.2, "z": -0.4}, {"set": "deadly", "k": "ecl3", "obs": 8.6, "exp": 7.3, "z": 0.59}, {"set": "deadly", "k": "moonOverUnder", "obs": 32.9, "exp": 33.4, "z": -0.14}, {"set": "deadly", "k": "perigee", "obs": 7.9, "exp": 6.8, "z": 0.5}, {"set": "ts", "k": "syzygy", "obs": 26.5, "exp": 32.8, "z": -0.93}, {"set": "ts", "k": "newm", "obs": 10.2, "exp": 16.4, "z": -1.16}, {"set": "ts", "k": "fullm", "obs": 16.3, "exp": 16.4, "z": -0.02}, {"set": "ts", "k": "mercRx", "obs": 12.2, "exp": 19.2, "z": -1.23}, {"set": "ts", "k": "ecl3", "obs": 2, "exp": 7.3, "z": -1.41}, {"set": "ts", "k": "moonOverUnder", "obs": 30.6, "exp": 33.4, "z": -0.42}, {"set": "ts", "k": "perigee", "obs": 4.1, "exp": 6.8, "z": -0.75}], "top": [{"set": "ts", "k": "Mars|Saturn|שישית", "obs": 14.3, "exp": 5.5, "z": 2.69}, {"set": "ts", "k": "Sun|Jupiter|נוכח", "obs": 10.2, "exp": 3.5, "z": 2.52}, {"set": "deadly", "k": "Moon|Jupiter|משולש", "obs": 2.1, "exp": 7.7, "z": -2.47}, {"set": "m8", "k": "Moon|Saturn|שישית", "obs": 11.1, "exp": 5.7, "z": 2.44}, {"set": "all", "k": "Jupiter|Saturn|נוכח", "obs": 5.3, "exp": 4.2, "z": 2.4}, {"set": "deadly", "k": "Mercury|Saturn|נוכח", "obs": 7.9, "exp": 3.9, "z": 2.4}, {"set": "deadly", "k": "Sun|Jupiter|נוכח", "obs": 7.1, "exp": 3.5, "z": 2.3}, {"set": "ts", "k": "Moon|Mercury|רבוע", "obs": 16.3, "exp": 7.7, "z": 2.25}, {"set": "m8", "k": "Sun|Saturn|נוכח", "obs": 8.3, "exp": 4.1, "z": 2.24}, {"set": "all", "k": "Jupiter|Saturn|רבוע", "obs": 6.9, "exp": 8.5, "z": -2.2}], "nTests": 420, "n2": 13, "n3": 0};
+let EV=[], ECL=[], evMax=60, selEv=null, evF=store.get('evF','m8'), eclF='all';
+const HE=Object.fromEntries(B.map(b=>[b.id,b.he]));
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fdt=ms=>{const d=new Date(ms);return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+const PH=['מולד','סהר מתמלא','רבע ראשון','ירח מתמלא','ירח מלא','ירח מתמעט','רבע אחרון','סהר מתמעט'];
+const phaseIdx=el=>Math.floor(norm360(el+22.5)/45)%8;
+const EKIND={L:{penumbral:'ליקוי ירח עמום (חצי-צל)',partial:'ליקוי ירח חלקי',total:'ליקוי ירח מלא'},S:{partial:'ליקוי חמה חלקי',annular:'ליקוי חמה טבעתי',total:'ליקוי חמה מלא',hybrid:'ליקוי חמה משולב'}};
+const fmtDur=m=>m<60?m+' דק׳':Math.floor(m/60)+' שע׳ ו-'+(m%60)+' דק׳';
+function eclAt(ms){
+  let best=null;
+  for(const e of ECL){ if(e.t>ms+2*864e5) break; if(e.t<ms-2*864e5) continue;
+    const win=e.k==='L'?e.pen*6e4:3*36e5, d=ms-e.t;
+    if(Math.abs(d)<=win) return {e,now:true,d};
+    if(Math.abs(d)<12*36e5) best={e,now:false,d}; }
+  return best;
+}
+function jump(ms,ev){ stopFling(); live=false; T=new Date(ms); selEv=ev||null; schedule(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  for(const x of $('tabs').children)x.classList.toggle('on',x===b);
+  for(const p of document.querySelectorAll('.pane'))p.hidden=p.dataset.p!==b.dataset.t;
+  const t=b.dataset.t; if(t==='stat')renderStat(); if(t==='ecl')renderEcl(); if(t==='mine')renderMine(); if(t==='ev')renderEvents();});
+
+// events
+const EVF=[['m8','M8 ומעלה'],['deadly','1000+ הרוגים'],['ts','צונאמי קטלני'],['all','כל M7+']];
+$('evF').innerHTML=EVF.map(f=>`<button data-f="${f[0]}" class="${f[0]===evF?'on':''}">${f[1]}</button>`).join('');
+$('evF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;evF=b.dataset.f;evMax=60;store.set('evF',evF);for(const x of $('evF').children)x.classList.toggle('on',x===b);renderEvents()});
+$('evQ').addEventListener('input',()=>{evMax=60;renderEvents()});
+function evList(){ const q=$('evQ').value.trim().toLowerCase();
+  return EV.filter(e=>(evF==='all'||(evF==='m8'&&e.m>=8)||(evF==='deadly'&&e.d>=1000)||(evF==='ts'&&e.ts)) && (!q||e.p.toLowerCase().includes(q)||String(new Date(e.t).getUTCFullYear()).includes(q))).reverse(); }
+function renderEvents(){
+  if(!EV.length){$('evL').innerHTML='<p class="note">טוען אירועים…</p>';return}
+  const L=evList();
+  $('evL').innerHTML=`<p class="note" style="margin:0 0 4px">${L.length} אירועים · לחץ על אירוע כדי להעביר את השעון לרגע שלו</p>`+
+   L.slice(0,evMax).map(e=>`<button class="it${selEv===e?' sel':''}" data-i="${EV.indexOf(e)}"><span class="mg">${e.m?e.m.toFixed(1):'?'}</span><span><span class="pl" dir="auto">${esc(e.p)}</span><span class="dd">${fdt(e.t)}${e.ap?' (שעה משוערת)':''}</span></span><span class="tg">${e.d?esc(e.d.toLocaleString())+' הרוגים':''}${e.ts?'<b>צונאמי'+(e.ts>1?' '+e.ts+'מ׳':'')+'</b>':''}</span></button>`).join('')+(L.length>evMax?`<button class="btn2" id="evMore" style="margin-top:10px">הצג עוד (${L.length-evMax})</button>`:'');
+}
+$('evL').addEventListener('click',e=>{if(e.target.id==='evMore'){evMax+=100;renderEvents();return} const b=e.target.closest('.it');if(!b)return;const ev=EV[+b.dataset.i];jump(ev.t,ev);});
+
+// eclipses
+const ECF=[['all','הכל'],['L','ליקויי ירח'],['S','ליקויי חמה'],['tot','רק מלאים']];
+$('eclF').innerHTML=ECF.map(f=>`<button data-f="${f[0]}" class="${f[0]===eclF?'on':''}">${f[1]}</button>`).join('');
+$('eclF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;eclF=b.dataset.f;for(const x of $('eclF').children)x.classList.toggle('on',x===b);renderEcl()});
+const eclOk=e=>eclF==='all'||e.k===eclF||(eclF==='tot'&&e.kind==='total');
+function renderEcl(){ if(!ECL.length) return; const ms=+T;
+  const L=ECL.filter(eclOk).filter(e=>e.t>=ms-864e5*200).slice(0,24);
+  $('eclL').innerHTML=L.map(e=>`<button class="it" data-t="${e.t}"><span class="mg" style="${e.k==='L'?'background:#2a1a10;color:#ffb27a':'background:#1d1d2e;color:#c9c3ff'}">${e.k==='L'?'☾':'☉'}${VS}</span><span><span style="font-size:14px">${EKIND[e.k][e.kind]||e.kind}</span><br><span class="dd">${fdt(e.t)}${e.k==='L'&&e.tot?' · מלא '+Math.round(e.tot*2)+' דק׳':''}</span></span><span class="tg">${e.t<ms?'עבר':'בעוד '+Math.ceil((e.t-ms)/864e5)+' ימים'}</span></button>`).join('');
+}
+$('eclL').addEventListener('click',e=>{const b=e.target.closest('.it');if(b)jump(+b.dataset.t)});
+$('eclPrev').onclick=()=>{const L=ECL.filter(eclOk).filter(e=>e.t<+T-6e4);if(L.length)jump(L[L.length-1].t)};
+$('eclNext').onclick=()=>{const e=ECL.filter(eclOk).find(e=>e.t>+T+6e4);if(e)jump(e.t)};
+
+// my events
+let MY=store.get('my',[]);
+function renderMine(){ $('myL').innerHTML=MY.length?MY.map((m,i)=>`<div class="it" style="grid-template-columns:1fr auto auto"><button data-j="${i}" style="text-align:start"><span style="font-size:14px">${esc(m.n)}</span><br><span class="dd">${fdt(m.t)}</span></button><button data-j="${i}" class="tg" style="color:var(--gold);min-height:44px">מעבר</button><button data-d="${i}" class="tg" style="min-width:36px;min-height:44px" aria-label="מחק">✕</button></div>`).join(''):'<p class="note">עדיין אין אירועים.</p>'; }
+$('myL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return; if(b.dataset.d!=null){MY.splice(+b.dataset.d,1);store.set('my',MY);renderMine()} else jump(MY[+b.dataset.j].t)});
+const addMy=(n,t)=>{MY.push({n,t}); MY.sort((a,b)=>a.t-b.t); store.set('my',MY); $('myN').value=''; renderMine()};
+$('myAdd').onclick=()=>{const n=$('myN').value.trim(), d=new Date($('myT').value); if(!n||isNaN(d))return; addMy(n,+d)};
+$('myNow').onclick=()=>addMy($('myN').value.trim()||'אירוע',+T);
+
+// reading of the clock at the current moment
+function renderRead(){
+  if(!P.length) return;
+  const el=norm360(P[1].elon-P[0].elon), ph=PH[phaseIdx(el)], sun=signOf(P[0].elon), moon=signOf(P[1].elon);
+  const ec=ECL.length?eclAt(+T):null, nearNew=(el<30||el>330), nearFull=Math.abs(el-180)<30;
+  let html=`<div class="card"><h3>הרגע שעל השעון${selEv?': <span dir="auto">'+esc(selEv.p)+'</span>'+(selEv.m?' · M'+selEv.m:''):''}</h3><div class="kv">
+   <span>שלב הירח</span><span>${ph} (${Math.round(el)}° מהשמש)</span>
+   <span>השמש במזל</span><span>${sun.g}${VS} ${sun.n}</span>
+   <span>הירח במזל</span><span>${moon.g}${VS} ${moon.n}</span>
+   <span>נסוגים</span><span>${P.filter(p=>p.rx).map(p=>p.he).join(', ')||'אין'}</span>
+   <span>ליקוי</span><span>${ec?(EKIND[ec.e.k][ec.e.kind]+(ec.now?' – מתרחש עכשיו':' – באותו יום')):'אין'}</span>
+   <span>זוויות</span><span>${ASP.length} (ממוצע ברגע אקראי: ${STAT.meanAsp.base})</span></div>
+   <div class="asp" style="justify-content:flex-start;padding:8px 0 0">${ASP.slice(0,8).map(s=>`<span style="border-color:${s.a.c}66"><b style="color:${s.p.c}">${s.p.he}</b> ${s.a.n} <b style="color:${s.q.c}">${s.q.he}</b> <em>${s.orb.toFixed(1)}°</em></span>`).join('')}</div></div>`;
+  const notes=[];
+  if(nearNew) notes.push('הירח סמוך למולד. ברעידות הגדולות ביותר (M8+) מצאנו יותר מקרים סמוך למולד: 25.9% לעומת 16.4% ברגע אקראי.');
+  if(nearFull) notes.push('הירח סמוך למילוי. ברעידות M8+ דווקא היו פחות מקרים במילוי: 8.3% לעומת 16.4% ברגע אקראי.');
+  if(ec) notes.push('ליקוי: ברעידות M7+ היו 7.8% בטווח 3 ימים מליקוי, לעומת 7.3% ברגע אקראי – כמעט אותו דבר.');
+  if(notes.length) html+=`<div class="card"><h3>מה הנתונים אומרים על רגע כזה</h3>${notes.map(n=>`<p>${n}</p>`).join('')}</div>`;
+  $('pRead').innerHTML=html;
+  if(!document.querySelector('.pane[data-p=ecl]').hidden && !live) renderEcl();
+  const bn=$('eclBanner');
+  if(ec&&ec.now){ const m=Math.round(ec.d/6e4); bn.hidden=false; bn.textContent=`${EKIND[ec.e.k][ec.e.kind]} מתרחש עכשיו – ${m===0?'בשיא':m<0?'השיא בעוד '+fmtDur(-m):'השיא היה לפני '+fmtDur(m)}`; }
+  else if(ec){ bn.hidden=false; bn.textContent=`היום יש ${EKIND[ec.e.k][ec.e.kind]} – שיא ב-${fdt(ec.e.t)}`; }
+  else bn.hidden=true;
+}
+
+// findings
+function renderStat(){
+  const S_=STAT, B0=S_.phaseBins.base, B8=S_.phaseBins.m8, mx=Math.max(...B8,...B0);
+  const SET={all:'כל M7+',m8:'M8+',deadly:'קטלניות',ts:'צונאמי'};
+  const LB={syzygy:'מולד או מילוי (±30°)',newm:'סמוך למולד',fullm:'סמוך למילוי',mercRx:'כוכב חמה נסוג',ecl3:'עד 3 ימים מליקוי',moonOverUnder:'הירח מעל/מתחת למוקד',perigee:'הירח בנקודה הקרובה'};
+  const pr=k=>{const [a,b,n]=k.split('|');return HE[a]+' '+n+' '+HE[b]};
+  const row=(r,l)=>`<tr><td>${SET[r.set]}</td><td>${l}</td><td class="n">${r.obs}%</td><td class="n">${r.exp}%</td><td class="n ${Math.abs(r.z)>=2.5?'hot':''}">${r.z>0?'+':''}${r.z}</td></tr>`;
+  $('pStat').innerHTML=`
+  <div class="card"><h3>מה בדקנו</h3><p>${S_.N.all.toLocaleString()} רעידות בעוצמה 7 ומעלה מאז 1900 (מתוכן ${S_.N.m8} בעוצמה 8+, ${S_.N.deadly} קטלניות עם 1000+ הרוגים, ו-${S_.N.ts} צונאמים קטלניים), מול 30,000 רגעים אקראיים באותן שנים. לכל רגע חישבנו את שלב הירח, 105 זוויות בין 7 הכוכבים, ליקויים ומיקום הירח מעל המוקד.</p></div>
+  <div class="card"><h3>שלב הירח ברעידות M8+ מול רגע אקראי</h3>
+   <div class="bars">${B8.map(v=>`<div><i style="height:${v/mx*100}%;background:var(--gold)"></i></div>`).join('')}</div>
+   <div class="bl">${B8.map(v=>`<span>${v}%</span>`).join('')}</div>
+   <div class="bl" style="margin-top:4px">${PH.map(p=>`<span>${p}</span>`).join('')}</div>
+   <p class="note">ברגע אקראי כל שלב מקבל כ-12.5%.</p></div>
+  <div class="card"><h3>הממצא הבולט</h3><p>ברעידות הגדולות ביותר (M8+) יש עודף סביב <b>המולד</b> ומיעוט סביב <b>הירח המלא</b>. במחקרים נמצא קשר קטן בין כוח הגאות של הירח והשמש לרעידות גדולות, אבל שם ההשפעה הופיעה גם במולד וגם במילוי. כאן זה מבוסס על 108 רעידות בלבד, ובכל רעידות M7+ (${S_.N.all.toLocaleString()}) ההבדל נעלם – לכן זה רמז ששווה לעקוב אחריו, לא הוכחה.</p></div>
+  <div class="card"><h3>הזוויות בין הכוכבים</h3><p>בדקנו ${S_.nTests} שילובים של זוג כוכבים × סוג זווית × סוג אירוע. ב-${S_.n2} מהם יצאה סטייה מעל 2, ובאף אחד לא מעל 3. במקרה בלבד היינו מצפים לכ-${Math.round(S_.nTests*.046)} סטיות כאלה – כלומר בינתיים הזוויות לא מראות דפוס שחוזר ברעידות.</p>
+  <table class="st"><thead><tr><th>אירועים</th><th>זווית</th><th>באירועים</th><th>צפוי</th><th>סטייה</th></tr></thead><tbody>${S_.top.map(r=>row(r,pr(r.k))).join('')}</tbody></table></div>
+  <div class="card"><h3>כל שאר הבדיקות</h3><table class="st"><thead><tr><th>אירועים</th><th>בדיקה</th><th>באירועים</th><th>צפוי</th><th>סטייה</th></tr></thead><tbody>${S_.basic.map(r=>row(r,LB[r.k])).join('')}</tbody></table>
+  <p class="note">"סטייה" = כמה סטיות תקן האירועים רחוקים מרגע אקראי: 0 = אין הבדל, מעל 2 = כדאי לבדוק, מעל 3 = חזק. כשבודקים מאות דברים, חלקם יוצאים מעל 2 במקרה.</p></div>`;
+}
+fetch('events.json').then(r=>r.json()).then(j=>{EV=j;renderEvents();schedule()}).catch(()=>{});
+fetch('eclipses.json').then(r=>r.json()).then(j=>{ECL=j;renderEcl();schedule()}).catch(()=>{});
+
+/* ---------- native app: GPS on launch ---------- */
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+if(NATIVE){ $('gpsNote').textContent='המיקום נלקח מה-GPS בכל פתיחה, אלא אם בחרת עיר או קואורדינטות.';
+  if(!store.get('manualLoc',false)) try{ navigator.geolocation.getCurrentPosition(p=>{loc={name:'מיקום GPS',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('loc',loc);schedule()},()=>{},{timeout:15000,maximumAge:600000}); }catch(e){} }
+/* ---------- start ---------- */
+const done=()=>{ if(++n===3){ $('loading').remove(); resize(); } };
+dayImg.onload=nightImg.onload=done; SKY={"lines":[[1,[[311.92,-9.5],[313.16,-8.98],[322.89,-5.57],[331.45,-0.32],[335.41,-1.39],[337.21,-0.02],[338.84,-0.12],[343.15,-7.58],[349.48,-9.18],[347.36,-21.17]]],[1,[[322.89,-5.57],[331.61,-13.87]]],[1,[[331.45,-0.32],[334.21,-7.78]]],[1,[[337.21,-0.02],[336.32,1.38]]],[1,[[350.74,-20.1],[349.48,-9.18],[355.44,-17.82]]],[1,[[42.5,27.26],[31.79,23.46],[28.66,20.81],[28.38,19.29]]],[1,[[134.62,11.86],[131.17,18.15],[130.82,21.47],[131.67,28.77]]],[1,[[131.17,18.15],[124.13,9.19]]],[1,[[304.41,-12.51],[305.25,-14.78],[307.22,-17.81],[311.52,-25.27],[312.96,-26.92],[321.67,-22.41],[326.76,-16.13],[325.02,-16.66],[320.56,-16.83],[316.49,-17.23],[304.41,-12.51]]],[1,[[93.72,22.51],[95.74,22.51],[100.98,25.13],[107.78,30.25],[113.65,31.89],[116.33,28.03],[113.98,26.9],[110.03,21.98],[106.03,20.57],[99.43,16.4],[101.32,12.9]]],[1,[[110.03,21.98],[109.52,16.54]]],[1,[[152.09,11.97],[151.83,16.76],[154.99,19.84],[168.53,20.52],[177.26,14.57],[168.56,15.43],[152.09,11.97]]],[1,[[154.99,19.84],[154.17,23.42],[148.19,26.01],[146.46,23.77]]],[1,[[226.02,-25.28],[222.72,-16.04],[229.25,-9.38],[233.88,-14.79],[234.26,-28.14],[234.66,-29.78]]],[1,[[222.72,-16.04],[233.88,-14.79]]],[1,[[269.76,-9.77],[266.97,2.71],[265.87,4.57],[263.73,12.56],[254.42,9.38],[247.73,1.98],[243.59,-3.69],[244.58,-4.69],[249.29,-10.57],[257.59,-15.72]]],[1,[[254.42,9.38],[249.29,-10.57],[247.78,-16.61],[246.76,-18.46],[246.03,-20.04],[246.4,-23.45]]],[1,[[265.87,4.57],[257.59,-15.72],[260.5,-25.0],[261.84,-29.87]]],[1,[[18.44,24.58],[17.92,30.09],[19.87,27.26],[18.44,24.58],[17.86,21.03],[22.87,15.35],[26.35,9.16],[30.51,2.76],[28.39,3.19],[25.36,5.49],[22.55,6.14],[18.43,7.58],[15.74,7.89],[12.17,7.59],[359.83,6.86],[354.99,5.63],[351.99,6.38],[350.09,5.38],[349.29,3.28],[351.73,1.26],[355.51,1.78],[356.6,3.49],[354.99,5.63]]],[1,[[349.29,3.28],[345.97,3.82]]],[1,[[274.41,-36.76],[276.04,-34.38],[275.25,-29.83],[276.99,-25.42],[273.44,-21.06]]],[1,[[290.66,-44.46],[290.97,-40.62],[285.65,-29.88],[281.41,-26.99],[276.99,-25.42]]],[1,[[298.82,-41.87],[299.93,-35.28],[298.96,-26.3],[294.18,-24.88],[291.32,-24.51],[288.89,-25.26],[283.82,-26.3],[281.41,-26.99],[275.25,-29.83],[271.45,-30.42],[276.04,-34.38],[285.65,-29.88],[286.74,-27.67],[283.82,-26.3],[286.17,-21.74],[287.44,-21.02],[289.41,-18.95],[290.42,-17.85],[290.43,-15.96]]],[1,[[286.17,-21.74],[284.43,-21.11],[283.54,-22.74],[283.82,-26.3]]],[1,[[239.71,-26.11],[240.08,-22.62],[241.36,-19.81]]],[1,[[240.08,-22.62],[245.3,-25.59],[247.35,-26.43],[248.97,-28.22],[252.54,-34.29],[252.97,-38.05],[253.65,-42.36],[258.04,-43.24],[264.33,-43.0],[266.9,-40.13],[265.62,-39.03],[263.4,-37.1]]],[1,[[84.41,21.14],[68.98,16.51],[67.17,15.87],[64.95,15.63],[65.73,17.54],[67.15,19.18],[81.57,28.61]]],[1,[[64.95,15.63],[60.17,12.49],[51.79,9.73],[60.79,5.99]]],[1,[[51.79,9.73],[51.2,9.03],[54.22,0.4]]],[1,[[176.46,6.53],[177.67,1.76],[184.98,-0.67],[190.42,-1.45],[197.49,-5.54],[201.3,-11.16],[214.0,-6.0],[220.77,-5.66]]],[1,[[195.54,10.96],[193.9,3.4],[190.42,-1.45]]],[1,[[197.49,-5.54],[203.67,-0.6],[210.41,1.54],[221.56,1.89]]]],"labels":[["דלי",337.5,-5],["טלה",42,22],["סרטן",128.25,27],["גדי",315,-22],["תאומים",107.25,23.5],["אריה",159,15],["מאזניים",231,-26],["נושא הנחש",258,3],["דגים",19.5,15],["קשת",292.5,-34],["עקרב",249,-38],["שור",54,15],["בתולה",199.5,-4]]}; done(); dayImg.src='map-day.webp'; nightImg.src='map-night.webp';
+new ResizeObserver(()=>resize()).observe($('fig'));
+}
+</script>
+</body>
+</html>

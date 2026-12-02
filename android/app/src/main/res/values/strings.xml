@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">שעון השמיים</string>
+    <string name="title_activity_main">שעון השמיים</string>
+    <string name="package_name">com.aviner.skyclock</string>
+    <string name="custom_url_scheme">com.aviner.skyclock</string>
+</resources>
