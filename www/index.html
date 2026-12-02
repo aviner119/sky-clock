@@ -97,6 +97,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .lay input{width:20px;height:20px;accent-color:var(--gold)}
 .ana{max-width:620px;margin:0 auto;padding:6px 12px 40px;border-top:1px solid var(--line)}
 .anah{font-size:18px;font-weight:500;margin:10px 0 8px}
+.upd{display:block;width:100%;margin:0 0 10px;position:sticky;top:6px;z-index:3}.upd[hidden]{display:none}.ana.stale .pane,.ana.stale #eclBanner{opacity:.4}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}
 .tabs button{flex:none;padding:8px 13px;border-radius:18px;border:1px solid var(--line);font-size:13.5px;color:var(--mut);min-height:40px}
 .tabs button.on{background:var(--gold);color:#000;border-color:var(--gold)}
@@ -171,6 +172,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 
 <section class="ana" id="ana">
   <h2 class="anah">ניתוח נתונים</h2>
+  <button id="bUpd" class="btn upd" hidden>עדכן לזמן שעל השעון</button>
   <div id="eclBanner" class="banner" hidden></div>
   <div class="tabs" id="tabs"><button data-t="read" class="on">קריאת השעון</button><button data-t="ev">אירועים</button><button data-t="ecl">ליקויים</button><button data-t="stat">ממצאים</button><button data-t="mine">שלי</button></div>
   <div class="pane" data-p="read" id="pRead"></div>
@@ -274,6 +276,7 @@ const UNITS = [['דקה','min'],['שעה','h'],['יום','d'],['חודש','mo'],
 const $ = id => document.getElementById(id);
 const store = { get(k,d){try{const v=localStorage.getItem('sk_'+k);return v?JSON.parse(v):d}catch(e){return d}}, set(k,v){try{localStorage.setItem('sk_'+k,JSON.stringify(v))}catch(e){}} };
 
+let dialT = null; // time set by turning the dial: the heavy readings wait for the update button
 let T = new Date(), live = true, unit = store.get('unit','h'), playing = false;
 let loc = store.get('loc',{name:'איתמר',lat:32.17,lon:35.31});
 const opt = Object.assign({wind:false,hands:true,sky:true,asp:false,day:true,paths:false,tropics:false,grid:false,labels:true,me:true}, store.get('opt',{}));
@@ -624,9 +627,11 @@ function renderPanel(ph){
   let hd=''; try{hd=new Intl.DateTimeFormat('he-u-ca-hebrew',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(T)}catch(e){}
   $('hd').textContent=hd;
   $('bNow').classList.toggle('on',live);
+  const st=+T===dialT; $('bUpd').hidden=!st; $('ana').classList.toggle('stale',st); if(st) return;
   if($('shSee').classList.contains('open')) renderSee();
   renderRead();
 }
+$('bUpd').onclick=()=>{ stopFling(); dialT=null; schedule(); };
 function renderSee(){
   const ob=new A.Observer(loc.lat,loc.lon,0), t=A.MakeTime(T), sunAlt=P[0].alt;
   $('seeLoc').textContent=loc.name;
@@ -665,7 +670,7 @@ function clampPan(){ const ox=(FW-S)/2, oy=(FH-S)/2, m=S*zs;
 function stopFling(){ if(fling){cancelAnimationFrame(fling);fling=0} }
 function startFling(){
   let last=performance.now();
-  const f=ts=>{ const dt=Math.min(50,ts-last); last=ts; T=new Date(+T+vel*dt/(2*Math.PI)*864e5); vel*=Math.exp(-dt/900);
+  const f=ts=>{ const dt=Math.min(50,ts-last); last=ts; T=new Date(+T+vel*dt/(2*Math.PI)*864e5); dialT=+T; vel*=Math.exp(-dt/900);
     render(); fling=Math.abs(vel)>4e-5?requestAnimationFrame(f):0; };
   fling=requestAnimationFrame(f);
 }
@@ -688,7 +693,7 @@ cv.addEventListener('pointermove',e=>{
     const a=angAt(p); if(a===null||rotA===null){rotA=a;return}
     let d=a-rotA; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; rotA=a;
     const now=performance.now(), dt=Math.max(1,now-lastMv); lastMv=now; vel=.6*(d/dt)+.4*vel;
-    live=false; T=new Date(+T+d/(2*Math.PI)*864e5); schedule();
+    live=false; T=new Date(+T+d/(2*Math.PI)*864e5); dialT=+T; schedule();
   }
 });
 const up=e=>{
@@ -938,7 +943,7 @@ window.SKH={ get P(){return P}, get SKY(){return SKY}, skyLL:(ra,de)=>skyLL(ra,d
   get opt(){return opt}, store, schedule, saveOpt,
   // drag on the zodiac ring in 3D = turn time (same feel as the flat clock, with momentum)
   spin:{ start(){stopFling();vel=0;lastMv=performance.now()}, move(d){ if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI;
-      const now=performance.now(), dt=Math.max(1,now-lastMv); lastMv=now; vel=.6*(d/dt)+.4*vel; live=false; T=new Date(+T+d/(2*Math.PI)*864e5); schedule(); },
+      const now=performance.now(), dt=Math.max(1,now-lastMv); lastMv=now; vel=.6*(d/dt)+.4*vel; live=false; T=new Date(+T+d/(2*Math.PI)*864e5); dialT=+T; schedule(); },
     end(){ if(performance.now()-lastMv<80 && Math.abs(vel)>3e-4) startFling(); } }, step(ms){stopFling();live=false;selEv=null;T=new Date(+T+ms);schedule()} };
 /* ---------- start ---------- */
 const done=()=>{ if(++n===3){ $('loading').remove(); resize(); } };
