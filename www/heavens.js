@@ -126,7 +126,7 @@ export function createHeavens(host, onPick) {
   const api = {
     get on() { return on; },
     show(v) { on = v; cv.style.display = v ? 'block' : 'none'; if (v) { size(); ren.setAnimationLoop(() => { ctl.update(); ren.render(scene, cam); }); } else ren.setAnimationLoop(null); },
-    setLands(v) { lands.visible = v; ctl.target.set(0, v ? -6 : 0, 0); if (v && cam.position.length() < 34) cam.position.multiplyScalar(1.35); },
+    setLands(v) { if (lands.visible === v) return; lands.visible = v; if (v) { cam.position.set(0, 6, 40); ctl.target.set(0, -6, 0); } else { cam.position.set(0, 34, .01); ctl.target.set(0, 0, 0); } },
     top() { cam.position.set(0, 34, .01); ctl.target.set(0, 0, 0); },
     highlight(k) { domes.forEach((d, j) => d.m.material.uniforms.hi.value = j === k ? 1 : 0); },
     // st = {P:[{id,he,c,lat,lon}], zod:[{n,lat,lon}], dayImg, night (canvas|null), nightKey, map:{id:dome}, zodDome, labels}
