@@ -24,7 +24,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Rubik,sys
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .screen{min-height:100dvh;display:flex;flex-direction:column}
-.app{flex:1;display:flex;flex-direction:column;width:100%;max-width:620px;margin:0 auto;padding:calc(4px + env(safe-area-inset-top)) 0 0}
+.app{flex:1;display:flex;flex-direction:column;width:100%;max-width:620px;margin:0 auto;padding:calc(26px + env(safe-area-inset-top)) 0 0}
 .top{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:4px 0 10px;border-bottom:1px solid var(--line)}
 .sub{font-size:14px;font-weight:500;color:var(--mut);margin:12px 0 0}
 #zReset{position:absolute;top:8px;inset-inline-start:8px;z-index:2;padding:8px 12px;border-radius:18px;background:#000c;border:1px solid var(--line);font-size:13px;min-height:36px}
@@ -44,8 +44,16 @@ table.pl{width:100%;border-collapse:collapse;font-size:13px}
 .tools button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:42px;min-height:46px;padding:3px 2px;border-radius:10px;color:#b9c0cf;font-size:10.5px}
 .tools button svg{width:22px;height:22px}
 .tools button.on{color:var(--gold)}
-.fig{position:relative;width:min(100%,calc(100dvh - 196px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));aspect-ratio:1/1;touch-action:none;margin:auto}
-.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig{position:relative;width:100%;flex:1 1 auto;min-height:min(100vw,620px);touch-action:pan-y;overflow:hidden;background:#021422}
+.fig .water{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0d5a7e 0%,#08405f 28%,#052b45 62%,#031827 100%)}
+.fig .water i{position:absolute;inset:-20%;background-size:64px 64px;opacity:.32;animation:wdrift 40s linear infinite}
+.fig .water i+i{background-size:110px 110px;opacity:.2;animation:wdrift2 64s linear infinite;filter:blur(.6px)}
+.fig .water b{position:absolute;inset:-10% -30% 0;background:repeating-linear-gradient(100deg,rgba(160,225,255,0) 0 70px,rgba(160,225,255,.07) 95px,rgba(160,225,255,0) 140px);-webkit-mask:linear-gradient(180deg,#000,transparent 75%);mask:linear-gradient(180deg,#000,transparent 75%);animation:wrays 18s ease-in-out infinite alternate}
+@keyframes wdrift{to{transform:translate(64px,128px)}}@keyframes wdrift2{to{transform:translate(-110px,110px)}}@keyframes wrays{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+.fig canvas{position:absolute;left:50%;top:50%;width:var(--S,100%);height:var(--S,100%);transform:translate(-50%,-50%);touch-action:none}
+.fig canvas.h3{left:0;top:0;width:100%;height:100%;transform:none}
+#wcv,#whm{pointer-events:none}.fig.d3 #wcv,.fig.d3 #whm{display:none}
+#windInfo{position:absolute;bottom:4px;inset-inline-end:4px;z-index:2;font-size:11px;color:#cfd5e2;background:#000a;padding:3px 8px;border-radius:10px;pointer-events:none;direction:rtl}#windInfo:empty{display:none}
 .asp{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;justify-content:center}
 .asp span{font-size:12.5px;padding:4px 9px;border-radius:20px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
 .asp em{font-style:normal;color:var(--mut)}
@@ -149,7 +157,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
     <button id="bHeav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19h18"/><path d="M5 19a7 6 0 0 1 14 0"/><path d="M2 19a10 9 0 0 1 20 0"/><path d="M8 19a4 3 0 0 1 8 0"/></svg>רקיעים</button>
     <button id="bLay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>שכבות</button>
   </nav>
-  <div class="fig" id="fig"><canvas id="cv"></canvas><button id="zReset" hidden>איפוס זום</button></div>
+  <div class="fig" id="fig"><div class="water"><i></i><i></i><b></b></div><canvas id="cv"></canvas><canvas id="whm"></canvas><canvas id="wcv"></canvas><div id="windInfo"></div><button id="zReset" hidden>איפוס זום</button></div>
 </div>
 
 <div class="bar"><div class="in">
@@ -226,6 +234,9 @@ table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
   <label><input type="checkbox" data-k="grid">רשת קווי אורך ורוחב</label>
   <label><input type="checkbox" data-k="labels" checked>שמות הכוכבים על המפה</label>
   <label><input type="checkbox" data-k="me" checked>הנקודה שלי</label>
+  <label><input type="checkbox" data-k="wind">רוחות – זרמי הרוח בעולם (לפי הזמן שעל השעון)</label>
+  <div class="chips" id="windLvl" style="margin:-2px 0 4px 30px"><button data-l="10m">ליד הקרקע (10 מ׳)</button><button data-l="850hPa">1.5 ק״מ</button><button data-l="500hPa">5.6 ק״מ</button><button data-l="250hPa">זרם הסילון (10.4 ק״מ)</button></div>
+  <p class="note" style="margin:-6px 0 6px 30px">נתוני מודלי מזג האוויר העולמיים (GFS, ECMWF, ERA5) דרך Open-Meteo: ליד הקרקע מ-1940, בגבהים מ-2022, ותחזית עד 16 יום קדימה. ברקיעים מוצגות כל השכבות בגובה האמיתי שלהן (הווילון = 100 ק״מ).</p>
   <label><input type="checkbox" id="hLands">שבע הארצות (מתחת לרקיעים)</label>
   <p class="sub" id="heavSec">ספר ויקרא — הכוכבים ברקיעים</p>
   <div class="chips" id="hPre"></div>
@@ -266,7 +277,7 @@ const store = { get(k,d){try{const v=localStorage.getItem('sk_'+k);return v?JSON
 
 let T = new Date(), live = true, unit = store.get('unit','h'), playing = false;
 let loc = store.get('loc',{name:'איתמר',lat:32.17,lon:35.31});
-const opt = Object.assign({hands:true,sky:true,asp:false,day:true,paths:false,tropics:false,grid:false,labels:true,me:true}, store.get('opt',{}));
+const opt = Object.assign({wind:false,hands:true,sky:true,asp:false,day:true,paths:false,tropics:false,grid:false,labels:true,me:true}, store.get('opt',{}));
 
 /* ---------- astronomy ---------- */
 let CUR=null, SKY=null, zsys=store.get('zsys','iau'), IAU=null, IAUyr=null, SEGS=[];
@@ -353,8 +364,14 @@ function buildNight(sun){
 const xy = (lat,lon) => { const r=(90-lat)/180*Rm, l=lon*D2R; return [cx+r*Math.sin(l), cx+r*Math.cos(l)]; };
 const ringXY = (lon,r) => { const a=lon*D2R; return [cx+r*Math.sin(a), cx+r*Math.cos(a)]; };
 
+// מים מעל הרקיע: מרקם קאוסטיקה (אור שנשבר במים) שנוצר פעם אחת
+(()=>{ const n=256, P=[]; for(let i=0;i<34;i++) P.push([Math.random()*n,Math.random()*n]);
+  const c=document.createElement('canvas'); c.width=c.height=n; const g=c.getContext('2d'), im=g.createImageData(n,n), d=im.data;
+  for(let Y=0;Y<n;Y++) for(let X=0;X<n;X++){ const x=X+7*Math.sin(Y/n*4*Math.PI)+4*Math.sin(Y/n*6*Math.PI+1), y=Y+7*Math.sin(X/n*4*Math.PI+2)+4*Math.sin(X/n*2*Math.PI); let f1=1e9,f2=1e9; for(const [px,py] of P) for(let ox=-n;ox<=n;ox+=n) for(let oy=-n;oy<=n;oy+=n){ const dd=(x-px-ox)**2+(y-py-oy)**2; if(dd<f1){f2=f1;f1=dd}else if(dd<f2)f2=dd; }
+    const e=Math.sqrt(f2)-Math.sqrt(f1), v=Math.max(0,1-e/11)**2.6, o=(Y*n+X)*4; d[o]=150+v*90; d[o+1]=215+v*40; d[o+2]=255; d[o+3]=Math.round(v*200); }
+  g.putImageData(im,0,0); const u=`url(${c.toDataURL()})`; document.querySelectorAll('.fig .water i').forEach(e=>e.style.backgroundImage=u); })();
 function resize(){
-  const w=$('fig').clientWidth; dpr=Math.min(window.devicePixelRatio||1,3); S=w;
+  const F=$('fig'), w=Math.min(F.clientWidth,F.clientHeight||F.clientWidth); dpr=Math.min(window.devicePixelRatio||1,3); S=w; F.style.setProperty('--S',w+'px');
   cv.width=Math.round(w*dpr); cv.height=Math.round(w*dpr);
   cx=S/2; Ro=S/2-3; Ri=Ro-S*0.072; Rm=Ri-S*0.018;
   render();
@@ -373,6 +390,101 @@ function drawMoonDisc(c,x,y,r,phase){
 }
 
 let P=[], ASP=[], lastNightKey='', n=0, zs=1, zx=0, zy=0;
+/* ---------- רוחות: שדה רוח עולמי (GFS / ECMWF / ERA5 דרך Open-Meteo) על המפה השטוחה ---------- */
+const WLAT=[], WLON=[]; for(let la=80;la>=-80;la-=10) WLAT.push(la); for(let lo=-180;lo<180;lo+=15) WLON.push(lo);
+const WLV=[{k:'10m',km:.01,n:'ליד הקרקע'},{k:'850hPa',km:1.5,n:'1.5 ק״מ'},{k:'500hPa',km:5.6,n:'5.6 ק״מ'},{k:'250hPa',km:10.4,n:'זרם הסילון 10.4 ק״מ'}];
+const W={lvl:store.get('windLvl','10m'), cache:{}, loading:{}, err:'', raf:0, cv:$('wcv'), hm:$('whm'), lastKey:'', tmr:0, sig:'', hmKey:'', layers:WLV.map(l=>({...l,cv:document.createElement('canvas'),parts:[],on:false}))};
+W.ctx=W.cv.getContext('2d'); W.parts=[]; window.WIND=W;
+const ymd=d=>d.toISOString().slice(0,10);
+// nullschool-like palette (m/s)
+const WPAL=[[0,[37,50,122]],[3,[47,111,181]],[6,[47,165,138]],[9,[86,193,74]],[13,[200,210,60]],[18,[240,168,48]],[25,[224,72,60]],[35,[194,58,168]],[50,[232,216,248]],[70,[255,255,255]]];
+function wpal(sp){ for(let i=1;i<WPAL.length;i++) if(sp<=WPAL[i][0]){ const [s0,c0]=WPAL[i-1],[s1,c1]=WPAL[i],f=(sp-s0)/(s1-s0); return c0.map((c,j)=>Math.round(c+(c1[j]-c)*f)); } return [255,255,255]; }
+function windSrc(day){
+  const ago=(Date.now()-Date.parse(day+'T00:00Z'))/864e5;
+  if(ago<-16.5) return {err:'אין תחזית רוח ליותר מ-16 יום קדימה'};
+  if(day<'1940-01-01') return {err:'אין נתוני רוח לפני 1940'};
+  if(ago<88) return {base:'https://api.open-meteo.com/v1/forecast', lv:WLV.map(l=>l.k)};
+  if(day>='2022-01-01') return {base:'https://historical-forecast-api.open-meteo.com/v1/forecast', lv:WLV.map(l=>l.k)};
+  return {base:'https://archive-api.open-meteo.com/v1/archive', lv:['10m'], note:'לפני 2022 יש נתונים רק ליד הקרקע'};
+}
+async function windLoad(day){
+  if(W.cache[day]||W.loading[day]) return; const src=windSrc(day);
+  if(src.err){ W.cache[day]={err:src.err}; windInfo(); return; }
+  const lat=[], lon=[]; for(const la of WLAT) for(const lo of WLON){ lat.push(la); lon.push(lo); }
+  const vars=src.lv.flatMap(l=>[`wind_speed_${l}`,`wind_direction_${l}`]).join(',');
+  W.loading[day]=1; windInfo();
+  try{ const r=await fetch(`${src.base}?latitude=${lat.join(',')}&longitude=${lon.join(',')}&hourly=${vars}&wind_speed_unit=ms&timezone=GMT&start_date=${day}&end_date=${day}`), j=await r.json();
+    if(j.error) throw new Error(j.reason);
+    const arr=Array.isArray(j)?j:[j], n=arr.length, out={note:src.note||''};
+    for(const l of src.lv){ const U=[], V=[];
+      for(let h=0;h<24;h++){ const uu=new Float32Array(n), vv=new Float32Array(n);
+        arr.forEach((o,i)=>{ const sp=o.hourly[`wind_speed_${l}`]?.[h], dr=o.hourly[`wind_direction_${l}`]?.[h]; if(sp==null||dr==null) return; const a=dr*D2R; uu[i]=-sp*Math.sin(a); vv[i]=-sp*Math.cos(a); });
+        U.push(uu); V.push(vv); }
+      out[l]={U,V}; }
+    W.cache[day]=out; W.err='';
+  }catch(e){ W.err='אין חיבור לנתוני הרוח'+(e&&e.message?' ('+e.message+')':''); W.errDay=day; }
+  delete W.loading[day]; windInfo(); windSync();
+}
+function windField(l){ const c=W.cache[ymd(T)]; if(c&&c.err){ W.err=c.err; return null; } return c&&c[l||W.lvl]||null; }
+function windAt(f,lat,lon,hf){
+  const nl=WLON.length, y=Math.min(WLAT.length-1.001,Math.max(0,(80-lat)/10)), x=(norm360(lon+180))/15, y0=Math.floor(y), x0=Math.floor(x)%nl, x1=(x0+1)%nl, fy=y-y0, fx=x-Math.floor(x);
+  const h0=Math.floor(hf), h1=Math.min(23,h0+1), fh=hf-h0, g=(A,h)=>{ const a=A[h]; const i=y0*nl, j=(y0+1)*nl;
+    return (a[i+x0]*(1-fx)+a[i+x1]*fx)*(1-fy)+(a[j+x0]*(1-fx)+a[j+x1]*fx)*fy; };
+  return [g(f.U,h0)*(1-fh)+g(f.U,h1)*fh, g(f.V,h0)*(1-fh)+g(f.V,h1)*fh];
+}
+const spawn=p=>{ p.la=90-180*Math.sqrt(Math.random()); p.lo=Math.random()*360-180; p.age=Math.floor(Math.random()*80); return p; };
+// one step of particles for a field, drawn on ctx (map coordinates); colored = 3D, white = flat map over the color field
+function windStep(c,f,parts,N,k,colored,lw,hf){
+  while(parts.length<N) parts.push(spawn({}));
+  c.lineWidth=lw;
+  for(const p of parts){
+    const [u,v]=windAt(f,p.la,p.lo,hf), sp=Math.hypot(u,v), [x0,y0]=xy(p.la,p.lo);
+    p.la+=v*k; p.lo+=u*k/Math.max(.08,Math.cos(p.la*D2R)); p.lo=norm180(p.lo);
+    if(p.la>89.5){ p.la=179-p.la; p.lo=norm180(p.lo+180); }
+    if(++p.age>90||p.la<-89||sp<.2){ spawn(p); p.age=0; continue; }
+    const [x1,y1]=xy(p.la,p.lo); if(colored){ const q=wpal(sp); c.strokeStyle=`rgba(${q[0]},${q[1]},${q[2]},.95)`; } else c.strokeStyle=`rgba(255,255,255,${Math.min(.9,.35+sp/25)})`;
+    c.beginPath(); c.moveTo(x0,y0); c.lineTo(x1,y1); c.stroke();
+  }
+}
+const fadeCv=(c,cvs,a)=>{ c.save(); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='destination-in'; c.fillStyle=`rgba(0,0,0,${a})`; c.fillRect(0,0,cvs.width,cvs.height); c.restore(); c.globalCompositeOperation='source-over'; };
+function windHeat(f,hf){ // speed color field under the flat map's particles
+  const key=[ymd(T),Math.round(hf*2),W.lvl,S,zs,zx,zy].join(); if(key===W.hmKey) return; W.hmKey=key;
+  const n=150, im=new ImageData(n,n), d=im.data;
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const dx=(i+.5)/n*2-1, dy=(j+.5)/n*2-1, r=Math.hypot(dx,dy); if(r>1) continue;
+    const lat=90-r*180, lon=Math.atan2(dx,dy)*R2D, [u,v]=windAt(f,lat,lon,hf), q=wpal(Math.hypot(u,v)), o=(j*n+i)*4; d[o]=q[0]; d[o+1]=q[1]; d[o+2]=q[2]; d[o+3]=115; }
+  const t=document.createElement('canvas'); t.width=t.height=n; t.getContext('2d').putImageData(im,0,0);
+  if(W.hm.width!==cv.width){ W.hm.width=cv.width; W.hm.height=cv.height; }
+  const c=W.hm.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W.hm.width,W.hm.height); c.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
+  c.save(); c.beginPath(); c.arc(cx,cx,Rm,0,7); c.clip(); c.imageSmoothingEnabled=true; c.drawImage(t,cx-Rm,cx-Rm,2*Rm,2*Rm); c.restore();
+}
+function windFrame(){
+  W.raf=0; if(!opt.wind) return; const H3D=!!window.HV3D, hf=T.getUTCHours()+T.getUTCMinutes()/60; let any=false;
+  if(H3D){ // every height as its own layer above the earth
+    for(const L of W.layers){ const f=windField(L.k); L.on=!!f; if(!f) continue; any=true;
+      const w=Math.round(cv.width*.6); if(L.cv.width!==w){ L.cv.width=L.cv.height=w; L.parts.length=0; }
+      const c=L.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); fadeCv(c,L.cv,.94); c.setTransform(w/S,0,0,w/S,0,0);
+      windStep(c,f,L.parts,L.k==='250hPa'?900:750,L.k==='250hPa'?.0045:.009,true,S*.0032,hf); }
+  } else { W.layers.forEach(L=>L.on=false); const f=windField(); if(f){ any=true;
+    const c=W.ctx, sig=[S,dpr,zs,zx,zy,W.lvl].join(); if(W.cv.width!==cv.width){ W.cv.width=cv.width; W.cv.height=cv.height; }
+    if(sig!==W.sig){ W.sig=sig; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W.cv.width,W.cv.height); }
+    windHeat(f,hf); fadeCv(c,W.cv,.95); c.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
+    windStep(c,f,W.parts,W.lvl==='250hPa'?1500:1800,W.lvl==='250hPa'?.0045:.009,false,S*.0026/zs,hf); } }
+  if(any) W.raf=requestAnimationFrame(windFrame);
+}
+function windInfo(){
+  const el=$('windInfo'); if(!opt.wind){ el.textContent=''; return; } const day=ymd(T), c=W.cache[day];
+  const L=window.HV3D?'רוחות ב-4 גבהים':(WLV.find(l=>l.k===W.lvl)||WLV[0]).n.replace(/^/,'רוח ');
+  el.innerHTML=W.loading[day]?'טוען נתוני רוח…':(W.err&&W.errDay===day)||c&&c.err?esc(W.err||c.err):c?`${L} · <bdi dir="ltr">${day.split('-').reverse().join('/')} ${String(T.getUTCHours()).padStart(2,'0')}:00 UTC</bdi>${c.note?' · '+c.note:''} · <bdi>Open-Meteo</bdi>`:'';
+}
+function windSync(){
+  const on=!!opt.wind; W.cv.style.display=W.hm.style.display=on?'':'none'; window.WIND_ON=on;
+  if(!on){ if(W.raf) cancelAnimationFrame(W.raf); W.raf=0; W.layers.forEach(L=>L.on=false); windInfo(); return; }
+  const day=ymd(T); if(day!==W.lastKey){ W.lastKey=day; W.err=''; W.hmKey=''; clearTimeout(W.tmr); W.tmr=setTimeout(()=>windLoad(day),500); }
+  windInfo(); if(!W.raf) W.raf=requestAnimationFrame(windFrame);
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('#windLvl button'); if(!b) return; W.lvl=b.dataset.l; store.set('windLvl',W.lvl);
+  document.querySelectorAll('#windLvl button').forEach(x=>x.classList.toggle('on',x===b)); W.parts.length=0; W.sig=''; W.hmKey=''; if(!opt.wind){opt.wind=true;saveOpt();const c=document.querySelector('#shLay input[data-k=wind]'); if(c) c.checked=true;} windSync(); });
+document.querySelectorAll('#windLvl button').forEach(x=>x.classList.toggle('on',x.dataset.l===W.lvl));
 function render(){
   if(n<3) return;
   P=compute(T); ASP=aspects(P);
@@ -487,6 +599,7 @@ function render(){
     ctx.beginPath(); ctx.arc(x,y,S*.009,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#e33'; ctx.lineWidth=2.2; ctx.stroke();
   }
   if(H3D && window.onSkyRender) window.onSkyRender();
+  windSync();
   renderPanel(moonPh);
 }
 
@@ -664,7 +777,7 @@ $('myNow').onclick=()=>addMy($('myN').value.trim()||'אירוע',+T);
 // reading of the clock at the current moment
 /* ---------- קריאת השעון: פירושים בשלוש שיטות ---------- */
 let rsys=store.get('rsys','iau'), astroT=0, astroCache={};
-const RSYS=[['iau','13 מזלות'],['trop','מערבית'],['sid','הודית']];
+const RSYS=[['iau','13 מזלות'],['trop','מערבית'],['sid','הודית'],['num','נומרולוגיה']];
 function segsFor(sys){ const o=zsys; zsys=sys; const r=buildSegs(T); zsys=o; return r; }
 function segAt(segs,L){ for(const z of segs){ const d=norm360(L-z.L0); if(d<z.w) return {z,d}; } return {z:segs[0],d:0}; }
 const dd=x=>{ x=((x%30)+30)%30; return Math.floor(x)+'°'+String(Math.floor((x%1)*60)).padStart(2,'0')+'′'; };
@@ -729,6 +842,20 @@ function renderAstro(){
         `<span class="lv">שליש ${['ראשון','שני','שלישי'][dec]} של ${X.SIGNS[s]}${dec?` – בטעם של ${el2}`:' – הטעם הטהור של המזל'}; שליט השליש: ${X.HE[fr]}. ${st} ${leaveTxt(p,d,30,X.SIGNS[(s+1)%12],X.SIGNS[(s+11)%12])}</span>`,
         p.rx?`<b>נסיגה:</b> ${X.WRX[p.id]}${stationTxt(p)}`:'']); }
     if(ASP.length) h+=`<div class="card"><h3>זוויות בין הכוכבים</h3>${ASP.slice(0,8).map(a=>`<p><b style="color:${a.p.c}">${a.p.he}</b> ${a.a.n} <b style="color:${a.q.c}">${a.q.he}</b> <span class="lv">(${a.orb.toFixed(1)}°)</span> – ${X.ASPN[a.a.n]||''}</p>`).join('')}</div>`;
+  } else if(rsys==='num'){
+    const R=X.reduceNum, card=(t,n,extra)=>{ const m=X.NUM[n]; return `<div class="card pc"><h3><span class="gl" style="color:var(--gold)">${n}</span>${t}<small>${m[0]}</small></h3><p><b>אנרגיה:</b> ${m[1]}</p><p><b>מומלץ:</b> ${m[2]} <span class="lv">להיזהר מ: ${m[3]}</span></p>${extra||''}</div>`; };
+    const y=T.getFullYear(), mo=T.getMonth()+1, d=T.getDate(), UY=R(X.digits(y)), UM=R(UY+X.digits(mo)), UD=R(X.digits(y)+X.digits(mo)+X.digits(d)), hh=T.getHours(), mm=T.getMinutes(), HN=R(X.digits(hh)+X.digits(mm));
+    const bd=store.get('birth',''); let pers='';
+    if(/^\d{4}-\d{2}-\d{2}$/.test(bd)){ const [by,bm,bdd]=bd.split('-').map(Number), LP=R(R(X.digits(bm))+R(X.digits(bdd))+R(X.digits(by))), PY=R(R(X.digits(bm))+R(X.digits(bdd))+UY), PM=R(PY+X.digits(mo)), PD=R(PM+X.digits(d));
+      pers=card('השנה האישית שלך',PY,`<p class="lv">${X.PYEAR[PY]}</p>`)+card('החודש האישי שלך',PM)+card('היום האישי שלך',PD)+`<p class="note">מספר שביל החיים שלך: <b>${LP}</b> – ${X.NUM[LP][0]}: ${X.NUM[LP][1]}</p>`; }
+    let hd=null; try{ const f=new Intl.DateTimeFormat('en-u-ca-hebrew',{day:'numeric',month:'long',year:'numeric'}).formatToParts(T), g=k=>f.find(p=>p.type===k)?.value; hd={d:+g('day'),y:+String(g('year')).replace(/\D/g,''),m:new Intl.DateTimeFormat('he-u-ca-hebrew',{month:'long'}).format(T)}; }catch(e){}
+    const dbl=(hh===mm||String(hh).padStart(2,'0')===String(mm).padStart(2,'0').split('').reverse().join('')||/^(\d)\1:?\1\1$/.test(String(hh).padStart(2,'0')+String(mm).padStart(2,'0')));
+    h+=`<div class="card"><h3>המספרים של הרגע</h3><p>תאריך <bdi dir="ltr">${d}/${mo}/${y}</bdi>: יום ${UD}, חודש ${UM}, שנה ${UY} (סכום הספרות עד ספרה אחת; 11, 22 ו-33 נשארים כמו שהם).</p>
+      ${hd?`<p><b>בגימטריה:</b> ${X.gem(hd.d)} ${hd.m} ${X.gem(hd.y)} – היום ${hd.d} → ${R(hd.d)}, השנה ${hd.y%1000} → ${R(hd.y%1000)}.</p>`:''}
+      <p><b>שעה</b> <bdi dir="ltr">${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</bdi> → ${HN} – ${X.NUM[HN][0]}${dbl?'. <b>שעה "כפולה" או "מראה"</b> – בנומרולוגיה הפופולרית רואים בזה סימן לשים לב למחשבה של הרגע.':''}</p></div>`;
+    h+=card('היום האוניברסלי',UD)+card('החודש האוניברסלי',UM)+card('השנה האוניברסלית',UY,`<p class="lv">${X.PYEAR[UY]}</p>`)+(hd?card('היום העברי (גימטריה)',R(hd.d)):'')+card('השעה',HN);
+    h+=`<div class="card"><h3>המספרים האישיים שלך</h3>${pers||'<p class="lv">הכנס תאריך לידה כדי לקבל שנה, חודש ויום אישיים ואת מספר שביל החיים.</p>'}<p><input type="date" id="birthIn" value="${bd}" style="font:15px Rubik,sans-serif;padding:8px;border-radius:9px;border:1px solid var(--line);background:#0a0c10;color:var(--ink);color-scheme:dark"></p></div>`;
+    h+=`<p class="note">נומרולוגיה פיתגוראית: מחברים את ספרות התאריך עד שנשארת ספרה אחת, חוץ ממספרי המאסטר 11, 22 ו-33. המספר האוניברסלי משותף לכולם; המספרים האישיים מחושבים מתאריך הלידה.</p>`;
   } else {
     const yrs=(+T-946728000000)/31557600000, ay=23.853+yrs*50.29/3600, sid=L=>norm360(L-ay), NS=360/27;
     const t=Math.floor(el/12), k=t%15, tn=k<14?X.TITHI[k]:(t<15?'פּוּרְנִימָה (ירח מלא)':'אָמָאוָוסְיָה (מולד)'), cl=X.TCLASS[k%5];
@@ -751,11 +878,12 @@ function renderAstro(){
   h+=`<p class="note">מקורות: ${ASTRO.SRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener" style="color:var(--mut)">${n}</a>`).join(' · ')}</p>`;
   return h;
 }
+document.addEventListener('change',e=>{ if(e.target.id==='birthIn'){ store.set('birth',e.target.value); renderRead(); } });
 document.addEventListener('click',e=>{const b=e.target.closest('#rsys button'); if(!b) return; rsys=b.dataset.s; store.set('rsys',rsys); renderRead();});
 function renderRead(){
   if(!P.length) return;
   const ec=ECL.length?eclAt(+T):null, el=norm360(P[1].elon-P[0].elon), nearNew=(el<30||el>330), nearFull=Math.abs(el-180)<30;
-  clearTimeout(astroT); astroT=setTimeout(()=>{ try{ const n=$('pRead').querySelector('#astro'); if(n) n.innerHTML=renderAstro(); }catch(err){ console.error(err); } },120);
+  clearTimeout(astroT); astroT=setTimeout(()=>{ try{ const n=$('pRead').querySelector('#astro'); if(n&&document.activeElement?.id!=='birthIn') n.innerHTML=renderAstro(); }catch(err){ console.error(err); } },120);
   let html=`<div id="astro">${$('pRead').querySelector('#astro')?.innerHTML||''}</div>`;
   const notes=[];
   if(nearNew) notes.push('הירח סמוך למולד. ברעידות הגדולות ביותר (M8+) מצאנו יותר מקרים סמוך למולד: 25.9% לעומת 16.4% ברגע אקראי.');
@@ -812,7 +940,7 @@ new ResizeObserver(()=>resize()).observe($('fig'));
 }
 </script>
 <script type="module">
-import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=11';
+import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=15';
 {
 const $=id=>document.getElementById(id), K=window.SKH, fig=$('fig');
 const ORDER=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn'];

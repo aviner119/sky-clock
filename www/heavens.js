@@ -24,11 +24,12 @@ export const PRESETS = {
   custom: {n:'סידור שלי', d:'בחר לכל כוכב באיזה רקיע הוא יושב.'}};
 
 const H = k => 4.2 + k * 1.75, Rb = k => R * (1.005 + k * .012);
+const NSE = 3, prof = rr => Math.pow(Math.max(0, 1 - Math.pow(rr, NSE)), 1 / NSE); // dome profile
 const toXZ = (lat, lon) => { const r = (90 - lat) / 180 * R; return [r * Math.sin(lon * D2R), r * Math.cos(lon * D2R)]; };
 const onDome = (k, lat, lon, lift = 0) => { const [x, z] = toXZ(lat, lon), rr = Math.min(Math.hypot(x, z) / Rb(k), .995);
-  return new THREE.Vector3(x, H(k) * Math.sqrt(1 - rr * rr) + lift, z); };
+  return new THREE.Vector3(x, H(k) * prof(rr) + lift, z); };
 
-const xzOnDome = (k, x, z, lift = 0) => { const rr = Math.min(Math.hypot(x, z) / Rb(k), .995); return new THREE.Vector3(x, H(k) * Math.sqrt(1 - rr * rr) + lift, z); };
+const xzOnDome = (k, x, z, lift = 0) => { const rr = Math.min(Math.hypot(x, z) / Rb(k), .995); return new THREE.Vector3(x, H(k) * prof(rr) + lift, z); };
 // epicycle in the top-view plane: center C on the line toward the deferent point, circle through the planet
 const EPR = {Mercury: 10, Venus: 11, Mars: 11, Jupiter: 9, Saturn: 8}; // small circle radius (deg), ~half of the retrograde loop
 function epicycle(p) { const [px, pz] = toXZ(p.lat, p.lon), r = EPR[p.id] / 180 * R, ph = p.epi.phi * D2R; let cx = px, cz = pz;
@@ -46,6 +47,8 @@ export function createHeavens(host, onPick, hooks = {}) {
   // touch area = the clock circle only; the corners stay free for scrolling the page
   const hit = document.createElement('div'); hit.className = 'h3hit'; host.appendChild(hit);
   const ctl = new OrbitControls(cam, hit); ctl.enableDamping = true; ctl.enablePan = false; ctl.minZoom = .4; ctl.maxZoom = 6; ctl.maxPolarAngle = 82 * Math.PI / 180; TOP();
+  // "the waters above the firmament": a calm, dim sea-blue instead of black
+  // the water itself is drawn by the page behind this transparent canvas (same in flat and 3D views)
   scene.add(new THREE.AmbientLight(0xb8c4dc, 1.1));
   const sunLight = new THREE.PointLight(0xfff0d0, 90, 0, 1.6); scene.add(sunLight);
 
@@ -54,6 +57,18 @@ export function createHeavens(host, onPick, hooks = {}) {
   const mapTex = new THREE.CanvasTexture(mapCv); mapTex.colorSpace = THREE.SRGBColorSpace; mapTex.anisotropy = 8;
   const disk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({map: mapTex, transparent: true, toneMapped: false}));
   disk.rotation.x = -Math.PI / 2; disk.renderOrder = 1; scene.add(disk);
+  // wind layers: each height on its own transparent disc, at its true height (Vilon = 100 km)
+  const KM = H(0) / 100, windMeshes = [];
+  function windSync() { const W = window.WIND; if (!W) return;
+    W.layers.forEach((L, i) => { let m = windMeshes[i];
+      if (!m) { const t = new THREE.CanvasTexture(L.cv); t.colorSpace = THREE.SRGBColorSpace;
+        m = windMeshes[i] = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide}));
+        m.rotation.x = -Math.PI / 2; m.position.y = Math.max(.025, L.km * KM); m.renderOrder = 1.5 + i * .01; scene.add(m);
+        m.userData.lab = label(L.n, .5, '#bfe6ff'); scene.add(m.userData.lab); }
+      const on = !!window.WIND_ON && L.on && L.cv.width > 1; m.visible = m.userData.lab.visible = on; if (!on) return;
+      if (m.material.map.image.width !== m.userData.w) { m.material.map.dispose(); m.material.map = new THREE.CanvasTexture(L.cv); m.material.map.colorSpace = THREE.SRGBColorSpace; m.userData.w = L.cv.width; m.material.needsUpdate = true; }
+      m.scale.copy(disk.scale); m.material.map.needsUpdate = true;
+      m.userData.lab.position.set(-R * 1.12, m.position.y + .02 + i * .28, R * .2); }); }
   // ice wall + icicles
   const ic = document.createElement('canvas'); ic.width = 1024; ic.height = 128; { const g = ic.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
     gr.addColorStop(0, '#f4fbff'); gr.addColorStop(.5, '#bfe3f5'); gr.addColorStop(1, '#6fa9cc'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 128);
@@ -84,7 +99,9 @@ export function createHeavens(host, onPick, hooks = {}) {
   const sky = new THREE.Group(); scene.add(sky);
   const vs = 'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}';
   const fs = 'uniform vec3 col;uniform float hi;uniform float fade;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.4);gl_FragColor=vec4(mix(col,vec3(1.),f*.6),(.012+f*(.3+hi*.55)+hi*.07)*fade);}';
-  const domes = DOMES.map((D, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2),
+  const domeGeo = (() => { const g = new THREE.SphereGeometry(1, 96, 64, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), rr = Math.min(1, Math.hypot(x, z)); p.setY(i, prof(rr)); } g.computeVertexNormals(); return g; })();
+  const domes = DOMES.map((D, k) => { const m = new THREE.Mesh(domeGeo,
       new THREE.ShaderMaterial({vertexShader: vs, fragmentShader: fs, uniforms: {col: {value: new THREE.Color().setHSL(.6 - k * .012, .7, .7)}, hi: {value: 0}, fade: {value: 1}}, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
     m.scale.set(Rb(k), H(k), Rb(k)); m.renderOrder = 2 + k; sky.add(m);
     const l = label(D.n, 1.1, '#dbeaff', ''); l.position.set(0, H(k) + .55, 0); l.userData.dome = k; sky.add(l); return {m, l}; });
@@ -149,7 +166,7 @@ export function createHeavens(host, onPick, hooks = {}) {
     get on() { return on; },
     show(v) { on = v; cv.style.display = hit.style.display = v ? 'block' : 'none';
       if (v) { if (!lands.visible) TOP(); size(); const t0 = performance.now();
-        ren.setAnimationLoop(now => { ctl.update(); const g = Math.min(1, (now - t0) / 900); sky.scale.y = Math.max(.001, 1 - (1 - g) ** 3); fade(); ren.render(scene, cam); }); }
+        ren.setAnimationLoop(now => { ctl.update(); const g = Math.min(1, (now - t0) / 900); sky.scale.y = Math.max(.001, 1 - (1 - g) ** 3); fade(); windSync();  ren.render(scene, cam); }); }
       else ren.setAnimationLoop(null); },
     top: TOP,
     setLands(v) { if (lands.visible === v) return; lands.visible = v; if (v) { cam.position.set(0, 6, 40); cam.zoom = .5; cam.updateProjectionMatrix(); ctl.target.set(0, -6, 0); } else TOP(); },
@@ -212,7 +229,7 @@ export function createHeavens(host, onPick, hooks = {}) {
     if (u.planet) onPick({dome: last ? (last.map[u.planet] ?? 1) : 1}); else onPick(u); });
 
   function size() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); const a = w / h;
-    cam.left = -half * a; cam.right = half * a; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
+    const ky = a < 1 ? 1 / a : 1, kx = a < 1 ? 1 : a; cam.left = -half * kx; cam.right = half * kx; cam.top = half * ky; cam.bottom = -half * ky; cam.updateProjectionMatrix();
     const d = Math.min(w, h) * (last ? last.mapSrc.ro : .99); Object.assign(hit.style, {width: d + 'px', height: d + 'px', left: (w - d) / 2 + 'px', top: (h - d) / 2 + 'px'}); }
   // things that only make sense in 3D fade in as you tilt away from the top view, so from above it is exactly the clock
   const fadeMats = () => { const out = []; for (const o of [...domes.map(d => d.l), ...Object.values(bodies), zSlices, zod]) o.traverse(x => x.material && out.push(x.material)); return out; };
