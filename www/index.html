@@ -147,7 +147,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
     <button id="bLay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>שכבות</button>
   </nav>
   <div class="fig" id="fig"><canvas id="cv"></canvas><button id="zReset" hidden>איפוס זום</button>
-    <div class="h3bar"><button data-s="-864e5">−יום</button><button data-s="-36e5">−שעה</button><button data-s="36e5">+שעה</button><button data-s="864e5">+יום</button><button id="h3Land">ארצות</button><button id="h3Set">⚙</button></div></div>
+    <div class="h3bar"><button data-s="-864e5">−יום</button><button data-s="-36e5">−שעה</button><button data-s="36e5">+שעה</button><button data-s="864e5">+יום</button><button id="h3Top">מלמעלה</button><button id="h3Land">ארצות</button><button id="h3Set">⚙</button></div></div>
 </div>
 
 <div class="bar"><div class="in">
@@ -367,10 +367,10 @@ function render(){
   if(n<3) return;
   P=compute(T); ASP=aspects(P);
   const sun=P[0], moonPh=A.MoonPhase(A.MakeTime(T));
-  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); const H3D=!!window.HV3D; if(H3D) ctx.setTransform(dpr,0,0,dpr,0,0); else ctx.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
 
   // zodiac ring — turns with the firmament
-  SEGS=buildSegs(T);
+  SEGS=buildSegs(T); if(!H3D){
   SEGS.forEach((z,i)=>{
     const l0=eclLon(z.L0), dl=norm360(eclLon(z.L0+z.w)-l0)||360, f0=Math.PI/2-l0*D2R;
     ctx.beginPath(); ctx.moveTo(cx,cx); ctx.arc(cx,cx,Ro,f0,f0-dl*D2R,true); ctx.closePath();
@@ -390,7 +390,7 @@ function render(){
       if(w>maxW){ fs*=maxW/w; ctx.font=`${fs}px Rubik,sans-serif`; w=maxW; }
       const tx=Math.min(S-3-w/2,Math.max(3+w/2,x)); ctx.fillText(z.n,tx,y+S*.016); }
   }
-  circle(Ri,'#4a5266',1); circle(Ro,'#4a5266',1);
+  circle(Ri,'#4a5266',1); circle(Ro,'#4a5266',1); }
 
   // map
   ctx.save(); ctx.beginPath(); ctx.arc(cx,cx,Rm,0,7); ctx.clip();
@@ -430,7 +430,7 @@ function render(){
   const rim=ctx.createRadialGradient(cx,cx,Rm*.93,cx,cx,Rm*1.01); rim.addColorStop(0,'rgba(255,255,255,0)'); rim.addColorStop(1,'rgba(235,242,255,.35)');
   ctx.beginPath(); ctx.arc(cx,cx,Rm,0,7); ctx.fillStyle=rim; ctx.fill();
 
-  // aspect chords
+  if(!H3D){ // aspect chords
   if(opt.asp) for(const s of ASP){
     const [x1,y1]=ringXY(s.p.lon,Ri-2), [x2,y2]=ringXY(s.q.lon,Ri-2);
     ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.strokeStyle=s.a.c; ctx.globalAlpha=Math.max(.35,1-s.orb/s.a.o*.7); ctx.lineWidth=2; ctx.stroke(); ctx.globalAlpha=1;
@@ -467,7 +467,7 @@ function render(){
       for(const c of [y-S*.033, y+S*.035, y-S*.06, y+S*.062]){ ty=c; if(!boxes.some(b=>Math.abs(b.x-x)<(b.w+w)/2+2&&Math.abs(b.y-c)<h)) break; }
       boxes.push({x,y:ty,w}); ctx.strokeText(p.he,x,ty); ctx.fillStyle=p.c; ctx.fillText(p.he,x,ty);
     }
-  }
+  } }
   if(selEv){ const [x,y]=xy(selEv.la,selEv.lo), r0=S*.02;
     for(const k of [1,1.8,2.6]){ctx.beginPath();ctx.arc(x,y,r0*k,0,7);ctx.strokeStyle=`rgba(255,70,50,${1.1-k*.35})`;ctx.lineWidth=2;ctx.stroke()}
     ctx.beginPath();ctx.arc(x,y,S*.008,0,7);ctx.fillStyle='#ff3b2f';ctx.fill();
@@ -479,8 +479,8 @@ function render(){
     const [x,y]=xy(loc.lat,loc.lon);
     ctx.beginPath(); ctx.arc(x,y,S*.009,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#e33'; ctx.lineWidth=2.2; ctx.stroke();
   }
+  if(H3D && window.onSkyRender) window.onSkyRender();
   renderPanel(moonPh);
-  if(window.onSkyRender) window.onSkyRender();
 }
 
 /* ---------- panels ---------- */
@@ -709,7 +709,7 @@ if(NATIVE){ $('gpsNote').textContent='המיקום נלקח מה-GPS בכל פת
   if(!store.get('manualLoc',false)) try{ navigator.geolocation.getCurrentPosition(p=>{loc={name:'מיקום GPS',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('loc',loc);schedule()},()=>{},{timeout:15000,maximumAge:600000}); }catch(e){} }
 /* ---------- bridge for the heavens module ---------- */
 $('bHeav').onclick=()=>{$('hvT').textContent='תצוגת הרקיעים לא נטענה';$('hvB').innerHTML='<p>'+esc(window.HV_ERR||'הרכיב של התלת־ממד לא עלה במכשיר הזה.')+'</p>';$('shHeav').classList.add('open')};
-window.SKH={ get P(){return P}, get SEGS(){return SEGS}, eclLon:L=>eclLon(L), dayImg, get night(){return opt.day?night:null}, get nightKey(){return lastNightKey},
+window.SKH={ get P(){return P}, get mapSrc(){return {cv,x:(cx-Rm)*dpr,y:(cx-Rm)*dpr,w:2*Rm*dpr}}, ringXY:(lon,r)=>ringXY(lon,r), get SEGS(){return SEGS}, eclLon:L=>eclLon(L), dayImg, get night(){return opt.day?night:null}, get nightKey(){return lastNightKey},
   get opt(){return opt}, store, schedule, step(ms){stopFling();live=false;selEv=null;T=new Date(+T+ms);schedule()} };
 /* ---------- start ---------- */
 const done=()=>{ if(++n===3){ $('loading').remove(); resize(); } };
@@ -718,7 +718,7 @@ new ResizeObserver(()=>resize()).observe($('fig'));
 }
 </script>
 <script type="module">
-import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=2';
+import {createHeavens, DOMES, LANDS, PRESETS} from './heavens.js?v=3';
 {
 const $=id=>document.getElementById(id), K=window.SKH, fig=$('fig');
 const ORDER=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn'];
@@ -729,12 +729,14 @@ const zodNow=()=>hv.preset==='custom'?hv.zod:PRESETS[hv.preset].zod;
 let H3; try{ H3=createHeavens(fig,u=>info(u)); }catch(err){ window.HV_ERR='שגיאה: '+(err&&err.message||err); throw err; }
 const EPS=23.44*Math.PI/180;
 window.onSkyRender=()=>{ if(!H3.on||!K.P.length) return;
-  const zod=K.SEGS.map(z=>{const L=z.L0+z.w/2, lat=Math.asin(Math.sin(EPS)*Math.sin(L*Math.PI/180))*180/Math.PI; return {n:z.n,lat,lon:K.eclLon(L)}});
-  H3.update({P:K.P,zod,dayImg:K.dayImg,night:K.night,nightKey:K.nightKey,map:mapNow(),zodDome:zodNow(),labels:K.opt.labels}); };
-function set3d(v){ hv.on=v; save(); fig.classList.toggle('d3',v); $('bHeav').classList.toggle('on',v); H3.show(v); H3.setLands(v&&hv.lands); $('h3Land').classList.toggle('on',hv.lands); K.schedule(); }
+  const n360=x=>((x%360)+360)%360;
+  const zod=K.SEGS.map(z=>{const l0=K.eclLon(z.L0), dl=n360(K.eclLon(z.L0+z.w)-l0)||360; return {n:z.n,g:z.g,l0,l1:l0+dl,lm:K.eclLon(z.L0+z.w/2)}});
+  H3.update({P:K.P,zod,mapSrc:K.mapSrc,map:mapNow(),zodDome:zodNow(),labels:K.opt.labels,hands:K.opt.hands}); };
+function set3d(v){ hv.on=v; window.HV3D=v; save(); fig.classList.toggle('d3',v); $('bHeav').classList.toggle('on',v); H3.show(v); H3.setLands(v&&hv.lands); $('h3Land').classList.toggle('on',hv.lands); K.schedule(); }
 $('bHeav').onclick=()=>set3d(!hv.on);
 for(const b of document.querySelectorAll('.h3bar [data-s]')) b.onclick=()=>K.step(+b.dataset.s);
 $('h3Land').onclick=()=>{hv.lands=!hv.lands;save();H3.setLands(hv.lands);$('h3Land').classList.toggle('on',hv.lands);$('hLands').checked=hv.lands};
+$('h3Top').onclick=()=>H3.top();
 $('h3Set').onclick=()=>{$('bLay').click();setTimeout(()=>$('heavSec').scrollIntoView({block:'start'}),50)};
 // settings in the layers sheet
 const HE={Moon:'ירח (לבנה)',Mercury:'כוכב חמה',Venus:'נוגה',Sun:'שמש (חמה)',Mars:'מאדים',Jupiter:'צדק',Saturn:'שבתאי'};

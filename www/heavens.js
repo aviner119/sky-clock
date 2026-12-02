@@ -76,9 +76,25 @@ export function createHeavens(host, onPick) {
   const domes = DOMES.map((D, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2),
       new THREE.ShaderMaterial({vertexShader: vs, fragmentShader: fs, uniforms: {col: {value: new THREE.Color().setHSL(.6 - k * .012, .7, .7)}, hi: {value: 0}}, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
     m.scale.set(Rb(k), H(k), Rb(k)); m.renderOrder = 2 + k; sky.add(m);
-    const l = label(D.n, 1.1, '#dbeaff', ''); l.position.set(0, H(k) + .28, 0); l.userData.dome = k; sky.add(l); return {m, l}; });
+    const l = label(D.n, 1.1, '#dbeaff', ''); l.position.set(0, H(k) + .55, 0); l.userData.dome = k; sky.add(l); return {m, l}; });
 
   const bodies = {}, zod = new THREE.Group(); sky.add(zod); let zl = [];
+  const hands = new THREE.Group(), zSlices = new THREE.Group(); sky.add(hands, zSlices);
+  // flat zodiac ring around the ice wall — top view looks like the clock
+  const RI = R * 1.03, RO = R * 1.24, ringCv = document.createElement('canvas'); ringCv.width = ringCv.height = 1024;
+  const ringTex = new THREE.CanvasTexture(ringCv); ringTex.colorSpace = THREE.SRGBColorSpace; ringTex.anisotropy = 8;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(RI, RO, 180, 1), new THREE.MeshBasicMaterial({map: ringTex, transparent: true, side: THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = -.02; scene.add(ring);
+  { const uv = ring.geometry.attributes.uv, pos = ring.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + pos.getX(i) / (2 * RO), .5 + pos.getY(i) / (2 * RO)); }
+  function drawRing(Z) { const g = ringCv.getContext('2d'), c = 512, k = 512 / RO, ri = RI * k, ro = RO * k; g.clearRect(0, 0, 1024, 1024);
+    const ang = lon => Math.PI / 2 - lon * D2R; // same orientation as the map (texture y is flipped by the plane rotation)
+    Z.forEach((z, i) => { const a0 = ang(z.l0), a1 = ang(z.l1); g.beginPath(); g.arc(c, c, ro, a0, a1, true); g.arc(c, c, ri, a1, a0, false); g.closePath(); g.fillStyle = i % 2 ? '#0c0f16e6' : '#151a26e6'; g.fill();
+      g.beginPath(); g.moveTo(c + ri * Math.cos(a0), c + ri * Math.sin(a0)); g.lineTo(c + ro * Math.cos(a0), c + ro * Math.sin(a0)); g.strokeStyle = '#59627a'; g.lineWidth = 2; g.stroke();
+      const am = ang(z.lm), rm = (ri + ro) / 2; g.save(); g.translate(c + rm * Math.cos(am), c + rm * Math.sin(am)); g.rotate(am - Math.PI / 2);
+      g.fillStyle = '#d8c58f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '38px "Segoe UI Symbol","Noto Sans Symbols 2","Noto Sans Symbols",sans-serif'; g.fillText(z.g + '\uFE0E', 0, -16);
+      g.fillStyle = '#aab2c4'; g.font = '500 26px Rubik,sans-serif'; g.fillText(z.n, 0, 20); g.restore(); });
+    g.strokeStyle = '#4a5266'; g.lineWidth = 2; for (const r of [ri, ro]) { g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); }
+    ringTex.needsUpdate = true; }
 
   // seven lands below, separated by thin firmaments
   const lands = new THREE.Group(); lands.visible = false; scene.add(lands);
@@ -93,14 +109,13 @@ export function createHeavens(host, onPick) {
     get on() { return on; },
     show(v) { on = v; cv.style.display = v ? 'block' : 'none'; if (v) { size(); ren.setAnimationLoop(() => { ctl.update(); ren.render(scene, cam); }); } else ren.setAnimationLoop(null); },
     setLands(v) { lands.visible = v; ctl.target.set(0, v ? -6 : 4, 0); if (v && cam.position.length() < 34) cam.position.multiplyScalar(1.35); },
+    top() { cam.position.set(0, 34, .01); ctl.target.set(0, 0, 0); },
     highlight(k) { domes.forEach((d, j) => d.m.material.uniforms.hi.value = j === k ? 1 : 0); },
     // st = {P:[{id,he,c,lat,lon}], zod:[{n,lat,lon}], dayImg, night (canvas|null), nightKey, map:{id:dome}, zodDome, labels}
     update(st) {
       last = st;
-      const key = st.nightKey + '|' + !!st.night;
-      if (key !== mapKey && st.dayImg.complete) { const g = mapCv.getContext('2d'); g.clearRect(0, 0, 1024, 1024);
-        g.save(); g.beginPath(); g.arc(512, 512, 512, 0, 7); g.clip(); g.drawImage(st.dayImg, 0, 0, 1024, 1024); if (st.night) g.drawImage(st.night, 0, 0, 1024, 1024); g.restore();
-        mapTex.needsUpdate = true; mapKey = key; }
+      { const g = mapCv.getContext('2d'), m = st.mapSrc; g.clearRect(0, 0, 1024, 1024);
+        g.save(); g.beginPath(); g.arc(512, 512, 512, 0, 7); g.clip(); g.drawImage(m.cv, m.x, m.y, m.w, m.w, 0, 0, 1024, 1024); g.restore(); mapTex.needsUpdate = true; }
       const used = {};
       for (const p of st.P) {
         let b = bodies[p.id];
@@ -111,9 +126,21 @@ export function createHeavens(host, onPick) {
         b.position.copy(onDome(k, p.lat, p.lon)); b.userData.lab.visible = st.labels;
       }
       sunLight.position.copy(bodies.Sun.position);
+      // clock hands: from the top of each heaven (above the north pole) along the dome down to the planet
+      hands.clear(); const hubs = new Set();
+      if (st.hands) for (const p of st.P) { const k = st.map[p.id] ?? 1, pts = [];
+        for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push(onDome(k, 90 - t * (90 - p.lat), p.lon)); }
+        const w = p.id === 'Sun' || p.id === 'Moon' ? .07 : .045;
+        hands.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, w, 6), new THREE.MeshBasicMaterial({color: p.c, transparent: true, opacity: .9})));
+        if (!hubs.has(k)) { hubs.add(k); const hb = new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 12), new THREE.MeshBasicMaterial({color: 0xe8e2c8})); hb.position.set(0, H(k), 0); hands.add(hb); } }
+      // zodiac: flat ring around the earth (like the clock face) + 12 slices on the chosen heaven
+      drawRing(st.zod);
+      zSlices.clear();
+      if (st.zodDome >= 0) for (const z of st.zod) { const pts = []; for (let i = 0; i <= 30; i++) pts.push(onDome(st.zodDome, 90 - i / 30 * 179, z.l0));
+        zSlices.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xd8c58f, transparent: true, opacity: .45}))); }
       domes.forEach((d, k) => relabel(d.l, DOMES[k].n, '#dbeaff', (used[k] || []).join(' · ') + (k === st.zodDome ? (used[k] ? ' · ' : '') + 'מזלות' : '')));
       if (zl.length !== st.zod.length) { zod.clear(); zl = st.zod.map(z => { const l = label(z.n, .6, '#d8c58f'); zod.add(l); return l; }); }
-      st.zod.forEach((z, j) => { relabel(zl[j], z.n, '#d8c58f'); zl[j].position.copy(onDome(st.zodDome, z.lat, z.lon, .15)); });
+      st.zod.forEach((z, j) => { relabel(zl[j], z.n, '#d8c58f'); zl[j].position.copy(onDome(Math.max(0, st.zodDome), -40, z.lm, .2)); });
       zod.visible = st.zodDome >= 0;
     }};
 
