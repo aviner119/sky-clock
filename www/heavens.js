@@ -28,7 +28,14 @@ const toXZ = (lat, lon) => { const r = (90 - lat) / 180 * R; return [r * Math.si
 const onDome = (k, lat, lon, lift = 0) => { const [x, z] = toXZ(lat, lon), rr = Math.min(Math.hypot(x, z) / Rb(k), .995);
   return new THREE.Vector3(x, H(k) * Math.sqrt(1 - rr * rr) + lift, z); };
 
-export function createHeavens(host, onPick) {
+const xzOnDome = (k, x, z, lift = 0) => { const rr = Math.min(Math.hypot(x, z) / Rb(k), .995); return new THREE.Vector3(x, H(k) * Math.sqrt(1 - rr * rr) + lift, z); };
+// epicycle in the top-view plane: center C on the line toward the deferent point, circle through the planet
+const EPR = {Mercury: 10, Venus: 11, Mars: 11, Jupiter: 9, Saturn: 8}; // small circle radius (deg), ~half of the retrograde loop
+function epicycle(p) { const [px, pz] = toXZ(p.lat, p.lon), r = EPR[p.id] / 180 * R, ph = p.epi.phi * D2R; let cx = px, cz = pz;
+  for (let i = 0; i < 3; i++) { const a = Math.atan2(cx, cz) + ph; cx = px - r * Math.sin(a); cz = pz - r * Math.cos(a); }
+  return {cx, cz, px, pz, r}; }
+
+export function createHeavens(host, onPick, hooks = {}) {
   const cv = document.createElement('canvas'); cv.className = 'h3'; host.appendChild(cv);
   const ren = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true});
   ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.outputColorSpace = THREE.SRGBColorSpace;
@@ -88,12 +95,15 @@ export function createHeavens(host, onPick) {
   const starTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#fff6dc'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   // only the small star dots (no stick-figure lines, no names)
-  const consStars = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({map: starTex, size: 2.5, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+  const consStars = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({map: starTex, size: 1.8, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
   consStars.renderOrder = 9; sky.add(consStars);
+  const consLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color: 0xffe9a8, transparent: true, opacity: .13, depthWrite: false})); sky.add(consLines);
   const CONS_DOME = 0;
   function drawCons(C) {
-    consStars.visible = !!C; if (!C) return;
-    const st = [], seen = new Set();
+    consStars.visible = consLines.visible = !!C; if (!C) return;
+    const st = [], seen = new Set(), seg = [];
+    for (const pl of C.lines) for (let i = 1; i < pl.length; i++) seg.push(...onDome(CONS_DOME, ...pl[i - 1], .02).toArray(), ...onDome(CONS_DOME, ...pl[i], .02).toArray());
+    consLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); consLines.geometry.computeBoundingSphere();
     for (const pl of C.lines) for (const [la, lo] of pl) { const key = la.toFixed(2) + ',' + lo.toFixed(2); if (seen.has(key)) continue; seen.add(key); st.push(...onDome(CONS_DOME, la, lo, .02).toArray()); }
     consStars.geometry.setAttribute('position', new THREE.Float32BufferAttribute(st, 3)); consStars.geometry.computeBoundingSphere();
   }
@@ -102,7 +112,14 @@ export function createHeavens(host, onPick) {
   function drawOrbits(st) { orbits.clear(); if (!st.paths) return;
     for (const p of st.P) { const k = st.map[p.id] ?? 1, pts = []; for (let i = 0; i <= 180; i++) pts.push(onDome(k, p.lat, i * 2, .01));
       const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({color: p.c, dashSize: .35, gapSize: .25, transparent: true, opacity: .85}));
-      l.computeLineDistances(); orbits.add(l); } }
+      l.computeLineDistances(); orbits.add(l);
+      if (!p.epi) continue; const E = epicycle(p), cp = [];
+      for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; cp.push(xzOnDome(k, E.cx + E.r * Math.sin(a), E.cz + E.r * Math.cos(a), .02)); }
+      const c = new THREE.Line(new THREE.BufferGeometry().setFromPoints(cp), new THREE.LineDashedMaterial({color: p.rx ? 0xffffff : p.c, dashSize: .18, gapSize: .12, transparent: true, opacity: p.rx ? .95 : .6}));
+      c.computeLineDistances(); orbits.add(c);
+      const sp = []; for (let i = 0; i <= 10; i++) { const t = i / 10; sp.push(xzOnDome(k, E.cx + (E.px - E.cx) * t, E.cz + (E.pz - E.cz) * t, .02)); }
+      orbits.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(sp), new THREE.LineBasicMaterial({color: p.c, transparent: true, opacity: .8})));
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshBasicMaterial({color: p.c})); dot.position.copy(xzOnDome(k, E.cx, E.cz, .02)); orbits.add(dot); } }
   // flat zodiac ring around the ice wall — top view looks like the clock
   const RI = R * 1.03, RO = R * 1.24, ringCv = document.createElement('canvas'); ringCv.width = ringCv.height = 1024;
   const ringTex = new THREE.CanvasTexture(ringCv); ringTex.colorSpace = THREE.SRGBColorSpace; ringTex.anisotropy = 8;
@@ -156,8 +173,9 @@ export function createHeavens(host, onPick) {
       sunLight.position.copy(bodies.Sun.position);
       // clock hands: from the top of each heaven (above the north pole) along the dome down to the planet
       hands.clear(); const hubs = new Set();
-      if (st.hands) for (const p of st.P) { const k = st.map[p.id] ?? 1, pts = [];
-        for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push(onDome(k, 90 - t * (90 - p.lat), p.lon)); }
+      if (st.hands) for (const p of st.P) { const k = st.map[p.id] ?? 1, pts = [], E = st.paths && p.epi ? epicycle(p) : null;
+        if (E) { for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push(xzOnDome(k, E.cx * t, E.cz * t)); } }
+        else for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push(onDome(k, 90 - t * (90 - p.lat), p.lon)); }
         const w = p.id === 'Sun' || p.id === 'Moon' ? .07 : .045;
         hands.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, w, 6), new THREE.MeshBasicMaterial({color: p.c, transparent: true, opacity: .9})));
         if (!hubs.has(k)) { hubs.add(k); const hb = new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 12), new THREE.MeshBasicMaterial({color: 0xe8e2c8})); hb.position.set(0, H(k), 0); hands.add(hb); } }
@@ -174,6 +192,18 @@ export function createHeavens(host, onPick) {
 
   // tap a label → info
   const ray = new THREE.Raycaster(), pt = new THREE.Vector2(); let down = null;
+  // the zodiac ring around the earth turns TIME, everywhere else turns the 3D view
+  const floorP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), fh = new THREE.Vector3();
+  const floorAng = e => { const r = cv.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(pt, cam);
+    if (!ray.ray.intersectPlane(floorP, fh)) return null; return {a: Math.atan2(fh.z, fh.x), r: Math.hypot(fh.x, fh.z) / R}; };
+  let spinA = null;
+  hit.addEventListener('pointerdown', e => { if (!last || !hooks.spin || lands.visible) return; const f = floorAng(e), zr = last.mapSrc.zr; if (!f || f.r < zr[0] * .98 || f.r > zr[1] * 1.04) return;
+    e.stopImmediatePropagation(); hit.setPointerCapture(e.pointerId); spinA = f.a; hooks.spin.start(); }, {capture: true});
+  hit.addEventListener('pointermove', e => { if (spinA === null) return; e.stopImmediatePropagation(); const f = floorAng(e); if (!f) return; hooks.spin.move(f.a - spinA); spinA = f.a; }, {capture: true});
+  const spinUp = e => { if (spinA === null) return; e.stopImmediatePropagation(); spinA = null; down = null; hooks.spin.end(); };
+  hit.addEventListener('pointerup', spinUp, {capture: true}); hit.addEventListener('pointercancel', spinUp, {capture: true});
+  // keep the floor's text upright as the view turns
+  let lastAz = 0; ctl.addEventListener('change', () => { const a = ctl.getAzimuthalAngle(); if (Math.abs(a - lastAz) > .035) { lastAz = a; window.HV_AZ = a; hooks.az && hooks.az(); } });
   hit.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
   hit.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = cv.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(pt, cam);
@@ -185,7 +215,7 @@ export function createHeavens(host, onPick) {
     cam.left = -half * a; cam.right = half * a; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
     const d = Math.min(w, h) * (last ? last.mapSrc.ro : .99); Object.assign(hit.style, {width: d + 'px', height: d + 'px', left: (w - d) / 2 + 'px', top: (h - d) / 2 + 'px'}); }
   // things that only make sense in 3D fade in as you tilt away from the top view, so from above it is exactly the clock
-  const fadeMats = () => { const out = []; for (const o of [...domes.map(d => d.l), ...Object.values(bodies), hands, zSlices, zod, orbits]) o.traverse(x => x.material && out.push(x.material)); return out; };
+  const fadeMats = () => { const out = []; for (const o of [...domes.map(d => d.l), ...Object.values(bodies), zSlices, zod]) o.traverse(x => x.material && out.push(x.material)); return out; };
   function fade() { const pa = ctl.getPolarAngle() * 180 / Math.PI, f = Math.min(1, Math.max(0, (pa - 6) / 18));
     for (const m of fadeMats()) { if (m.userData.o === undefined) m.userData.o = m.opacity; m.transparent = true; m.depthWrite = false; m.opacity = m.userData.o * f; m.visible = f > .01; }
     domes.forEach(d => d.m.material.uniforms.fade.value = .1 + .9 * f);
