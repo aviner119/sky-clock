@@ -235,7 +235,6 @@ table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
   <label><input type="checkbox" data-k="labels" checked>שמות הכוכבים על המפה</label>
   <label><input type="checkbox" data-k="me" checked>הנקודה שלי</label>
   <label><input type="checkbox" data-k="wind">רוחות – זרמי הרוח בעולם (לפי הזמן שעל השעון)</label>
-  <div class="chips" id="windLvl" style="margin:-2px 0 4px 30px"><button data-l="10m">ליד הקרקע (10 מ׳)</button><button data-l="850hPa">1.5 ק״מ</button><button data-l="500hPa">5.6 ק״מ</button><button data-l="250hPa">זרם הסילון (10.4 ק״מ)</button></div>
   <p class="note" style="margin:-6px 0 6px 30px">נתוני מודלי מזג האוויר העולמיים (GFS, ECMWF, ERA5) דרך Open-Meteo: ליד הקרקע מ-1940, בגבהים מ-2022, ותחזית עד 16 יום קדימה. ברקיעים מוצגות כל השכבות בגובה האמיתי שלהן (הווילון = 100 ק״מ).</p>
   <label><input type="checkbox" id="hLands">שבע הארצות (מתחת לרקיעים)</label>
   <p class="sub" id="heavSec">ספר ויקרא — הכוכבים ברקיעים</p>
@@ -339,6 +338,13 @@ const cv=$('cv'), ctx=cv.getContext('2d');
     ctx.save(); ctx.translate(x,y); ctx.rotate(a); f(t,0,0,m); ctx.restore(); }; ctx.fillText=wrap(ft); ctx.strokeText=wrap(st); }
 const dayImg=new Image(), nightImg=new Image();
 let S=600, dpr=1, cx=300, Rm=240, Ri=255, Ro=296;
+// zoomed in: the canvas grows to the whole map area (no water around); not zoomed: a square, so the page still scrolls from the sides
+let FW=600, FH=600, cvFull=null, offX=0, offY=0;
+function fitCv(){ const full=zs>1.02&&!window.HV3D; if(full===cvFull) return; cvFull=full;
+  const w=full?FW:S, h=full?FH:S; offX=full?(FW-S)/2:0; offY=full?(FH-S)/2:0;
+  for(const c of [cv,$('wcv'),$('whm')]){ c.style.width=w+'px'; c.style.height=h+'px'; }
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
+const zT=c=>c.setTransform(dpr*zs,0,0,dpr*zs,dpr*(zx+offX),dpr*(zy+offY));
 const MS=300, mask=document.createElement('canvas'); mask.width=mask.height=MS;
 const mctx=mask.getContext('2d'), mdata=mctx.createImageData(MS,MS);
 const sLat=new Float32Array(MS*MS), cLat=new Float32Array(MS*MS), pLon=new Float32Array(MS*MS);
@@ -371,8 +377,8 @@ const ringXY = (lon,r) => { const a=lon*D2R; return [cx+r*Math.sin(a), cx+r*Math
     const e=Math.sqrt(f2)-Math.sqrt(f1), v=Math.max(0,1-e/11)**2.6, o=(Y*n+X)*4; d[o]=150+v*90; d[o+1]=215+v*40; d[o+2]=255; d[o+3]=Math.round(v*200); }
   g.putImageData(im,0,0); const u=`url(${c.toDataURL()})`; document.querySelectorAll('.fig .water i').forEach(e=>e.style.backgroundImage=u); })();
 function resize(){
-  const F=$('fig'), w=Math.min(F.clientWidth,F.clientHeight||F.clientWidth); dpr=Math.min(window.devicePixelRatio||1,3); S=w; F.style.setProperty('--S',w+'px');
-  cv.width=Math.round(w*dpr); cv.height=Math.round(w*dpr);
+  const F=$('fig'), w=Math.min(F.clientWidth,F.clientHeight||F.clientWidth); dpr=Math.min(window.devicePixelRatio||1,2); S=w; F.style.setProperty('--S',w+'px');
+  FW=F.clientWidth; FH=F.clientHeight||w; cvFull=null; fitCv(); clampPan();
   cx=S/2; Ro=S/2-3; Ri=Ro-S*0.072; Rm=Ri-S*0.018;
   render();
 }
@@ -393,7 +399,7 @@ let P=[], ASP=[], lastNightKey='', n=0, zs=1, zx=0, zy=0;
 /* ---------- רוחות: שדה רוח עולמי (GFS / ECMWF / ERA5 דרך Open-Meteo) על המפה השטוחה ---------- */
 const WLAT=[], WLON=[]; for(let la=80;la>=-80;la-=10) WLAT.push(la); for(let lo=-180;lo<180;lo+=15) WLON.push(lo);
 const WLV=[{k:'10m',km:.01,n:'ליד הקרקע'},{k:'850hPa',km:1.5,n:'1.5 ק״מ'},{k:'500hPa',km:5.6,n:'5.6 ק״מ'},{k:'250hPa',km:10.4,n:'זרם הסילון 10.4 ק״מ'}];
-const W={lvl:store.get('windLvl','10m'), cache:{}, loading:{}, err:'', raf:0, cv:$('wcv'), hm:$('whm'), lastKey:'', tmr:0, sig:'', hmKey:'', layers:WLV.map(l=>({...l,cv:document.createElement('canvas'),parts:[],on:false}))};
+const W={lvl:'10m', cache:{}, loading:{}, err:'', raf:0, cv:$('wcv'), hm:$('whm'), lastKey:'', tmr:0, sig:'', hmKey:'', layers:WLV.map(l=>({...l,cv:document.createElement('canvas'),parts:[],on:false}))};
 W.ctx=W.cv.getContext('2d'); W.parts=[]; window.WIND=W;
 const ymd=d=>d.toISOString().slice(0,10);
 // nullschool-like palette (m/s)
@@ -436,60 +442,60 @@ const spawn=p=>{ p.la=90-180*Math.sqrt(Math.random()); p.lo=Math.random()*360-18
 // one step of particles for a field, drawn on ctx (map coordinates); colored = 3D, white = flat map over the color field
 function windStep(c,f,parts,N,k,colored,lw,hf){
   while(parts.length<N) parts.push(spawn({}));
-  c.lineWidth=lw;
+  c.lineWidth=lw; const NB=10, B=Array.from({length:NB},()=>[]);
   for(const p of parts){
     const [u,v]=windAt(f,p.la,p.lo,hf), sp=Math.hypot(u,v), [x0,y0]=xy(p.la,p.lo);
     p.la+=v*k; p.lo+=u*k/Math.max(.08,Math.cos(p.la*D2R)); p.lo=norm180(p.lo);
     if(p.la>89.5){ p.la=179-p.la; p.lo=norm180(p.lo+180); }
     if(++p.age>90||p.la<-89||sp<.2){ spawn(p); p.age=0; continue; }
-    const [x1,y1]=xy(p.la,p.lo); if(colored){ const q=wpal(sp); c.strokeStyle=`rgba(${q[0]},${q[1]},${q[2]},.95)`; } else c.strokeStyle=`rgba(255,255,255,${Math.min(.9,.35+sp/25)})`;
-    c.beginPath(); c.moveTo(x0,y0); c.lineTo(x1,y1); c.stroke();
+    const [x1,y1]=xy(p.la,p.lo); B[Math.min(NB-1,Math.floor(colored?Math.sqrt(sp/50)*NB:sp/25*NB))].push(x0,y0,x1,y1);
   }
+  B.forEach((a,i)=>{ if(!a.length) return; if(colored){ const q=wpal((i+.5)/NB*((i+.5)/NB)*50); c.strokeStyle=`rgba(${q[0]},${q[1]},${q[2]},.95)`; } else c.strokeStyle=`rgba(255,255,255,${Math.min(.9,.35+(i+.5)/NB)})`;
+    c.beginPath(); for(let j=0;j<a.length;j+=4){ c.moveTo(a[j],a[j+1]); c.lineTo(a[j+2],a[j+3]); } c.stroke(); });
 }
 const fadeCv=(c,cvs,a)=>{ c.save(); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='destination-in'; c.fillStyle=`rgba(0,0,0,${a})`; c.fillRect(0,0,cvs.width,cvs.height); c.restore(); c.globalCompositeOperation='source-over'; };
 function windHeat(f,hf){ // speed color field under the flat map's particles
-  const key=[ymd(T),Math.round(hf*2),W.lvl,S,zs,zx,zy].join(); if(key===W.hmKey) return; W.hmKey=key;
+  const key=[ymd(T),Math.round(hf*2),W.lvl,S,zs,zx,zy,cv.width,cv.height].join(); if(key===W.hmKey) return; W.hmKey=key;
   const n=150, im=new ImageData(n,n), d=im.data;
   for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const dx=(i+.5)/n*2-1, dy=(j+.5)/n*2-1, r=Math.hypot(dx,dy); if(r>1) continue;
     const lat=90-r*180, lon=Math.atan2(dx,dy)*R2D, [u,v]=windAt(f,lat,lon,hf), q=wpal(Math.hypot(u,v)), o=(j*n+i)*4; d[o]=q[0]; d[o+1]=q[1]; d[o+2]=q[2]; d[o+3]=115; }
   const t=document.createElement('canvas'); t.width=t.height=n; t.getContext('2d').putImageData(im,0,0);
-  if(W.hm.width!==cv.width){ W.hm.width=cv.width; W.hm.height=cv.height; }
-  const c=W.hm.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W.hm.width,W.hm.height); c.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
+  if(W.hm.width!==cv.width||W.hm.height!==cv.height){ W.hm.width=cv.width; W.hm.height=cv.height; }
+  const c=W.hm.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W.hm.width,W.hm.height); zT(c);
   c.save(); c.beginPath(); c.arc(cx,cx,Rm,0,7); c.clip(); c.imageSmoothingEnabled=true; c.drawImage(t,cx-Rm,cx-Rm,2*Rm,2*Rm); c.restore();
 }
-function windFrame(){
-  W.raf=0; if(!opt.wind) return; const H3D=!!window.HV3D, hf=T.getUTCHours()+T.getUTCMinutes()/60; let any=false;
+function windFrame(now){
+  W.raf=0; if(!opt.wind) return; if(now&&now-(W.t0||0)<30){ W.raf=requestAnimationFrame(windFrame); return; } W.t0=now||0; W.tick=(W.tick||0)+1; const H3D=!!window.HV3D, hf=T.getUTCHours()+T.getUTCMinutes()/60; let any=false;
   if(H3D){ // every height as its own layer above the earth
     for(const L of W.layers){ const f=windField(L.k); L.on=!!f; if(!f) continue; any=true;
-      const w=Math.round(cv.width*.6); if(L.cv.width!==w){ L.cv.width=L.cv.height=w; L.parts.length=0; }
+      const w=512; if(L.cv.width!==w){ L.cv.width=L.cv.height=w; L.parts.length=0; }
       const c=L.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); fadeCv(c,L.cv,.94); c.setTransform(w/S,0,0,w/S,0,0);
-      windStep(c,f,L.parts,L.k==='250hPa'?900:750,L.k==='250hPa'?.0045:.009,true,S*.0032,hf); }
-  } else { W.layers.forEach(L=>L.on=false); const f=windField(); if(f){ any=true;
-    const c=W.ctx, sig=[S,dpr,zs,zx,zy,W.lvl].join(); if(W.cv.width!==cv.width){ W.cv.width=cv.width; W.cv.height=cv.height; }
+      windStep(c,f,L.parts,L.k==='250hPa'?600:500,L.k==='250hPa'?.0045:.009,true,S*.0032,hf); }
+  } else { // flat map: all 4 heights seen from above, each colored by its speed
+    W.layers.forEach(L=>L.on=false); W.hm.style.display='none';
+    const c=W.ctx, sig=[S,dpr,zs,zx,zy,cv.width,cv.height].join(); if(W.cv.width!==cv.width||W.cv.height!==cv.height){ W.cv.width=cv.width; W.cv.height=cv.height; }
     if(sig!==W.sig){ W.sig=sig; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W.cv.width,W.cv.height); }
-    windHeat(f,hf); fadeCv(c,W.cv,.95); c.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
-    windStep(c,f,W.parts,W.lvl==='250hPa'?1500:1800,W.lvl==='250hPa'?.0045:.009,false,S*.0026/zs,hf); } }
+    fadeCv(c,W.cv,.94); zT(c);
+    for(const L of W.layers){ const f=windField(L.k); if(!f) continue; any=true; L.fp=L.fp||[];
+      windStep(c,f,L.fp,L.k==='250hPa'?500:400,L.k==='250hPa'?.0045:.009,true,S*.0028/zs,hf); } }
   if(any) W.raf=requestAnimationFrame(windFrame);
 }
 function windInfo(){
   const el=$('windInfo'); if(!opt.wind){ el.textContent=''; return; } const day=ymd(T), c=W.cache[day];
-  const L=window.HV3D?'רוחות ב-4 גבהים':(WLV.find(l=>l.k===W.lvl)||WLV[0]).n.replace(/^/,'רוח ');
+  const L='רוחות ב-4 גבהים';
   el.innerHTML=W.loading[day]?'טוען נתוני רוח…':(W.err&&W.errDay===day)||c&&c.err?esc(W.err||c.err):c?`${L} · <bdi dir="ltr">${day.split('-').reverse().join('/')} ${String(T.getUTCHours()).padStart(2,'0')}:00 UTC</bdi>${c.note?' · '+c.note:''} · <bdi>Open-Meteo</bdi>`:'';
 }
 function windSync(){
-  const on=!!opt.wind; W.cv.style.display=W.hm.style.display=on?'':'none'; window.WIND_ON=on;
+  const on=!!opt.wind; W.cv.style.display=on?'':'none'; W.hm.style.display='none'; window.WIND_ON=on;
   if(!on){ if(W.raf) cancelAnimationFrame(W.raf); W.raf=0; W.layers.forEach(L=>L.on=false); windInfo(); return; }
   const day=ymd(T); if(day!==W.lastKey){ W.lastKey=day; W.err=''; W.hmKey=''; clearTimeout(W.tmr); W.tmr=setTimeout(()=>windLoad(day),500); }
   windInfo(); if(!W.raf) W.raf=requestAnimationFrame(windFrame);
 }
-document.addEventListener('click',e=>{ const b=e.target.closest('#windLvl button'); if(!b) return; W.lvl=b.dataset.l; store.set('windLvl',W.lvl);
-  document.querySelectorAll('#windLvl button').forEach(x=>x.classList.toggle('on',x===b)); W.parts.length=0; W.sig=''; W.hmKey=''; if(!opt.wind){opt.wind=true;saveOpt();const c=document.querySelector('#shLay input[data-k=wind]'); if(c) c.checked=true;} windSync(); });
-document.querySelectorAll('#windLvl button').forEach(x=>x.classList.toggle('on',x.dataset.l===W.lvl));
 function render(){
   if(n<3) return;
   P=compute(T); ASP=aspects(P);
   const sun=P[0], moonPh=A.MoonPhase(A.MakeTime(T));
-  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); const H3D=!!window.HV3D; if(H3D) ctx.setTransform(dpr,0,0,dpr,0,0); else ctx.setTransform(dpr*zs,0,0,dpr*zs,dpr*zx,dpr*zy);
+  fitCv(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); const H3D=!!window.HV3D; if(H3D) ctx.setTransform(dpr,0,0,dpr,0,0); else zT(ctx);
 
   // zodiac ring — turns with the firmament
   SEGS=buildSegs(T); {
@@ -562,7 +568,7 @@ function render(){
     ctx.strokeStyle=p.c; ctx.globalAlpha=.8; ctx.lineWidth=p.id==='Sun'||p.id==='Moon'?2.6:1.7; ctx.stroke(); ctx.globalAlpha=1;
   }
   if(opt.hands&&!H3D){ctx.beginPath();ctx.arc(cx,cx,S*.012,0,7);ctx.fillStyle='#e8e2c8';ctx.fill()}
-  for(const p of P){
+  if(!H3D) for(const p of P){
     const r=Rm-S*.03-p.tier*S*.052, [x,y]=ringXY(p.lon,r), rr=S*.024;
     ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.fillStyle='#0b0d12'; ctx.fill(); ctx.strokeStyle=p.c; ctx.lineWidth=2; ctx.stroke();
     ctx.fillStyle=p.c; ctx.font=`${S*.03}px "Segoe UI Symbol","Noto Sans Symbols",sans-serif`; ctx.fillText(p.g+VS,x,y+1);
@@ -570,7 +576,7 @@ function render(){
 
   // bodies on map
   const boxes=[];
-  for(const p of [...P].reverse()){
+  if(!H3D) for(const p of [...P].reverse()){
     const [x,y]=xy(p.lat,p.lon);
     if(p.id==='Sun'){
       const g=ctx.createRadialGradient(x,y,0,x,y,S*.035); g.addColorStop(0,'#fff'); g.addColorStop(.3,'#ffe27a'); g.addColorStop(1,'rgba(255,200,60,0)');
@@ -652,9 +658,10 @@ setInterval(()=>{ if(live){T=new Date();schedule()} },1000);
 
 // gestures: 1 finger = rotate time (with momentum); 2 fingers = zoom (no rotating); zoomed 1 finger = pan
 const ptr=new Map(); let mode=null, rotA=null, vel=0, lastMv=0, fling=0, pinch=null, panS=null, lastTap=0;
-const rel=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+const rel=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left-offX,e.clientY-r.top-offY]};
 const angAt=([x,y])=>{const dx=x-S/2, dy=y-S/2; return Math.hypot(dx,dy)<S*.06?null:Math.atan2(dy,dx)};
-function clampPan(){ zx=Math.min(0,Math.max(S-S*zs,zx)); zy=Math.min(0,Math.max(S-S*zs,zy)); $('zReset').hidden=zs<1.02; }
+function clampPan(){ const ox=(FW-S)/2, oy=(FH-S)/2, m=S*zs;
+  zx=m>=FW?Math.min(-ox,Math.max(S+ox-m,zx)):(S-m)/2; zy=m>=FH?Math.min(-oy,Math.max(S+oy-m,zy)):(S-m)/2; $('zReset').hidden=zs<1.02; }
 function stopFling(){ if(fling){cancelAnimationFrame(fling);fling=0} }
 function startFling(){
   let last=performance.now();

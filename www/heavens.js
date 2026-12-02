@@ -29,6 +29,7 @@ const toXZ = (lat, lon) => { const r = (90 - lat) / 180 * R; return [r * Math.si
 const onDome = (k, lat, lon, lift = 0) => { const [x, z] = toXZ(lat, lon), rr = Math.min(Math.hypot(x, z) / Rb(k), .995);
   return new THREE.Vector3(x, H(k) * prof(rr) + lift, z); };
 
+const wipe = g => { g.traverse(o => { if (o === g) return; o.geometry && o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map && x.map.dispose(); x.dispose(); }); }); g.clear(); };
 const xzOnDome = (k, x, z, lift = 0) => { const rr = Math.min(Math.hypot(x, z) / Rb(k), .995); return new THREE.Vector3(x, H(k) * prof(rr) + lift, z); };
 // epicycle in the top-view plane: center C on the line toward the deferent point, circle through the planet
 const EPR = {Mercury: 10, Venus: 11, Mars: 11, Jupiter: 9, Saturn: 8}; // small circle radius (deg), ~half of the retrograde loop
@@ -39,7 +40,7 @@ function epicycle(p) { const [px, pz] = toXZ(p.lat, p.lon), r = EPR[p.id] / 180 
 export function createHeavens(host, onPick, hooks = {}) {
   const cv = document.createElement('canvas'); cv.className = 'h3'; host.appendChild(cv);
   const ren = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true});
-  ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.outputColorSpace = THREE.SRGBColorSpace;
+  ren.setPixelRatio(Math.min(devicePixelRatio, 1.5)); ren.outputColorSpace = THREE.SRGBColorSpace;
   // orthographic camera from straight above = exactly the flat clock; tilting reveals the heavens
   let half = 12.5;
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-half, half, half, -half, -200, 400);
@@ -67,7 +68,7 @@ export function createHeavens(host, onPick, hooks = {}) {
         m.userData.lab = label(L.n, .5, '#bfe6ff'); scene.add(m.userData.lab); }
       const on = !!window.WIND_ON && L.on && L.cv.width > 1; m.visible = m.userData.lab.visible = on; if (!on) return;
       if (m.material.map.image.width !== m.userData.w) { m.material.map.dispose(); m.material.map = new THREE.CanvasTexture(L.cv); m.material.map.colorSpace = THREE.SRGBColorSpace; m.userData.w = L.cv.width; m.material.needsUpdate = true; }
-      m.scale.copy(disk.scale); m.material.map.needsUpdate = true;
+      m.scale.copy(disk.scale); if (m.userData.tick !== W.tick) { m.userData.tick = W.tick; m.material.map.needsUpdate = true; }
       m.userData.lab.position.set(-R * 1.12, m.position.y + .02 + i * .28, R * .2); }); }
   // ice wall + icicles
   const ic = document.createElement('canvas'); ic.width = 1024; ic.height = 128; { const g = ic.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
@@ -126,7 +127,7 @@ export function createHeavens(host, onPick, hooks = {}) {
   }
   // orbit paths: each planet's daily circle drawn on its own heaven (not on the floor)
   const orbits = new THREE.Group(); sky.add(orbits);
-  function drawOrbits(st) { orbits.clear(); if (!st.paths) return;
+  function drawOrbits(st) { wipe(orbits); if (!st.paths) return;
     for (const p of st.P) { const k = st.map[p.id] ?? 1, pts = []; for (let i = 0; i <= 180; i++) pts.push(onDome(k, p.lat, i * 2, .01));
       const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({color: p.c, dashSize: .35, gapSize: .25, transparent: true, opacity: .85}));
       l.computeLineDistances(); orbits.add(l);
@@ -161,7 +162,7 @@ export function createHeavens(host, onPick, hooks = {}) {
     const sep = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.04, r * 1.04, .04, 96), new THREE.MeshBasicMaterial({color: 0x8fc8ff, transparent: true, opacity: .18, depthWrite: false})); sep.position.y = y + 1.45; lands.add(sep);
     const l = label(L.n, 1, '#f1dcc3'); l.position.set(0, y, r + .7); l.userData.land = i + 1; lands.add(l); });
 
-  let on = false, mapKey = '', last = null;
+  let on = false, mapKey = '', last = null, fadeF = -1, fadeL = [];
   const api = {
     get on() { return on; },
     show(v) { on = v; cv.style.display = hit.style.display = v ? 'block' : 'none';
@@ -189,7 +190,7 @@ export function createHeavens(host, onPick, hooks = {}) {
       }
       sunLight.position.copy(bodies.Sun.position);
       // clock hands: from the top of each heaven (above the north pole) along the dome down to the planet
-      hands.clear(); const hubs = new Set();
+      wipe(hands); const hubs = new Set();
       if (st.hands) for (const p of st.P) { const k = st.map[p.id] ?? 1, pts = [], E = st.paths && p.epi ? epicycle(p) : null;
         if (E) { for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push(xzOnDome(k, E.cx * t, E.cz * t)); } }
         else for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push(onDome(k, 90 - t * (90 - p.lat), p.lon)); }
@@ -198,13 +199,13 @@ export function createHeavens(host, onPick, hooks = {}) {
         if (!hubs.has(k)) { hubs.add(k); const hb = new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 12), new THREE.MeshBasicMaterial({color: 0xe8e2c8})); hb.position.set(0, H(k), 0); hands.add(hb); } }
       // zodiac: flat ring around the earth (like the clock face) + 12 slices on the chosen heaven
       drawCons(st.cons); drawOrbits(st);
-      zSlices.clear();
+      wipe(zSlices);
       if (st.zodDome >= 0) for (const z of st.zod) { const pts = []; for (let i = 0; i <= 30; i++) pts.push(onDome(st.zodDome, 90 - i / 30 * 179, z.l0));
         zSlices.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xd8c58f, transparent: true, opacity: .45}))); }
       domes.forEach((d, k) => relabel(d.l, DOMES[k].n, '#dbeaff', (used[k] || []).join(' · ') + (k === st.zodDome ? (used[k] ? ' · ' : '') + 'מזלות' : '')));
-      if (zl.length !== st.zod.length) { zod.clear(); zl = st.zod.map(z => { const l = label(z.n, .6, '#d8c58f'); zod.add(l); return l; }); }
+      if (zl.length !== st.zod.length) { wipe(zod); zl = st.zod.map(z => { const l = label(z.n, .6, '#d8c58f'); zod.add(l); return l; }); }
       st.zod.forEach((z, j) => { relabel(zl[j], z.n, '#d8c58f'); zl[j].position.copy(onDome(Math.max(0, st.zodDome), -40, z.lm, .2)); });
-      zod.visible = st.zodDome >= 0;
+      zod.visible = st.zodDome >= 0; fadeF = -1;
     }};
 
   // tap a label → info
@@ -234,7 +235,8 @@ export function createHeavens(host, onPick, hooks = {}) {
   // things that only make sense in 3D fade in as you tilt away from the top view, so from above it is exactly the clock
   const fadeMats = () => { const out = []; for (const o of [...domes.map(d => d.l), ...Object.values(bodies), zSlices, zod]) o.traverse(x => x.material && out.push(x.material)); return out; };
   function fade() { const pa = ctl.getPolarAngle() * 180 / Math.PI, f = Math.min(1, Math.max(0, (pa - 6) / 18));
-    for (const m of fadeMats()) { if (m.userData.o === undefined) m.userData.o = m.opacity; m.transparent = true; m.depthWrite = false; m.opacity = m.userData.o * f; m.visible = f > .01; }
+    if (Math.abs(f - fadeF) < 1e-3) return; fadeF = f; fadeL = fadeMats();
+    for (const m of fadeL) { if (m.userData.o === undefined) m.userData.o = m.opacity; m.transparent = true; m.depthWrite = false; m.opacity = m.userData.o * f; m.visible = f > .01; }
     domes.forEach(d => d.m.material.uniforms.fade.value = .1 + .9 * f);
     if (!lands.visible) { const ty = 6 * f, dy = ty - ctl.target.y; ctl.target.y = ty; cam.position.y += dy; } }
   new ResizeObserver(() => on && size()).observe(host);
