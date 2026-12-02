@@ -23,7 +23,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.app{max-width:min(620px,calc(100dvh - 250px));margin:0 auto;padding:4px 0 0}
+.app{max-width:min(620px,calc(100dvh - 250px));margin:0 auto;padding:calc(4px + env(safe-area-inset-top)) 0 0}
 .top{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:4px 0 10px;border-bottom:1px solid var(--line)}
 .sub{font-size:14px;font-weight:500;color:var(--mut);margin:12px 0 0}
 #zReset{position:absolute;top:8px;inset-inline-start:8px;z-index:2;padding:8px 12px;border-radius:18px;background:#000c;border:1px solid var(--line);font-size:13px;min-height:36px}
@@ -361,7 +361,10 @@ function render(){
     const [x,y]=ringXY(eclLon(z.L0+z.w/2),(Ri+Ro)/2+S*.004), narrow=z.w<16;
     ctx.fillStyle='#d8c58f'; ctx.font=`${S*(narrow?.026:.03)}px "Segoe UI Symbol","Noto Sans Symbols 2","Noto Sans Symbols",sans-serif`;
     ctx.fillText(z.g+VS,x,narrow?y:y-S*.012);
-    if(!narrow){ ctx.fillStyle='#8c93a3'; ctx.font=`${Math.max(9,S*(z.n.length>6?.016:.019))}px Rubik,sans-serif`; ctx.fillText(z.n,x,y+S*.016); }
+    if(!narrow){ ctx.fillStyle='#8c93a3'; let fs=S*.019; ctx.font=`${fs}px Rubik,sans-serif`;
+      const maxW=Math.min(2*((Ri+Ro)/2)*Math.sin(Math.min(z.w,60)*D2R/2)*.9, S*.2); let w=ctx.measureText(z.n).width;
+      if(w>maxW){ fs*=maxW/w; ctx.font=`${fs}px Rubik,sans-serif`; w=maxW; }
+      const tx=Math.min(S-3-w/2,Math.max(3+w/2,x)); ctx.fillText(z.n,tx,y+S*.016); }
   }
   circle(Ri,'#4a5266',1); circle(Ro,'#4a5266',1);
 
